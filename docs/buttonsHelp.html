@@ -854,7 +854,23 @@
     <table class="opts">
       <thead><tr><th>Option</th><th>Type</th><th>Default</th><th>Description</th></tr></thead>
       <tbody>
-        <tr><td>icon</td><td>string</td><td>'star'</td><td>Material Symbols icon name, e.g. <code>'play_arrow'</code>, <code>'volume_up'</code>, <code>'settings'</code>. Full list at <a href="https://fonts.google.com/icons" target="_blank">fonts.google.com/icons</a>.</td></tr>
+        <tr><td>icon</td><td>string</td><td>'star'</td><td>Material Symbols icon name. Full list at <a href="https://fonts.google.com/icons" target="_blank">fonts.google.com/icons</a>. Popular examples:
+          <div style="margin-top:6px; font-size:0.85em; line-height:1.9; column-count:3; column-gap:1em;">
+            <code>play_arrow</code>, <code>pause</code>, <code>stop</code>, <code>skip_next</code>, <code>skip_previous</code>,
+            <code>fast_forward</code>, <code>fast_rewind</code>, <code>replay</code>, <code>shuffle</code>, <code>repeat</code>,
+            <code>volume_up</code>, <code>volume_off</code>, <code>mic</code>, <code>mic_off</code>, <code>headphones</code>,
+            <code>settings</code>, <code>tune</code>, <code>equalizer</code>, <code>graphic_eq</code>, <code>piano</code>,
+            <code>favorite</code>, <code>star</code>, <code>bookmark</code>, <code>thumb_up</code>, <code>thumb_down</code>,
+            <code>add</code>, <code>remove</code>, <code>close</code>, <code>check</code>, <code>edit</code>,
+            <code>delete</code>, <code>save</code>, <code>upload</code>, <code>download</code>, <code>share</code>,
+            <code>search</code>, <code>home</code>, <code>menu</code>, <code>info</code>, <code>warning</code>,
+            <code>lock</code>, <code>lock_open</code>, <code>visibility</code>, <code>visibility_off</code>, <code>zoom_in</code>,
+            <code>zoom_out</code>, <code>fullscreen</code>, <code>fullscreen_exit</code>, <code>refresh</code>, <code>power_settings_new</code>,
+            <code>arrow_back</code>, <code>arrow_forward</code>, <code>expand_more</code>, <code>expand_less</code>, <code>chevron_right</code>,
+            <code>notifications</code>, <code>notifications_off</code>, <code>record_voice_over</code>, <code>camera</code>, <code>photo</code>,
+            <code>palette</code>, <code>brush</code>, <code>undo</code>, <code>redo</code>, <code>content_copy</code>
+          </div>
+        </td></tr>
         <tr><td>size</td><td>number</td><td>44</td><td>Width and height of the button in pixels. Both dimensions are equal.</td></tr>
         <tr><td>toggle</td><td>boolean</td><td>false</td><td>When <code>true</code> the button latches on each click, toggling <code>.state</code> between <code>true</code> and <code>false</code>. When <code>false</code> (default) the button fires once per click and does not latch.</td></tr>
         <tr><td>state</td><td>boolean</td><td>false</td><td>Initial toggle state. Only meaningful when <code>toggle: true</code>.</td></tr>
@@ -976,7 +992,7 @@ const loop = new IconButton({
     <hr>
 
     <h2 id="gridpad">GridPad <span class="tag ext">Input</span></h2>
-    <p class="desc">A 2-D grid of cells with four modes: <strong>toggle</strong> flips each cell 0 ↔ 1 on click; <strong>percent</strong> raises or lowers each cell's 0–1 value while the mouse is held; <strong>button</strong> treats each cell as a momentary key with press/release callbacks and no stored value; <strong>colorselect</strong> cycles each cell through a list of colours on each click, with each colour mapped to a semantic value. Optional horizontal and vertical grouping draws a bevel separator every N cells. Double-click the label to reset all cells to their initial values.</p>
+    <p class="desc">A 2-D grid of cells with five modes: <strong>toggle</strong> flips each cell 0 ↔ 1 on click; <strong>percent</strong> raises or lowers each cell's 0–1 value while the mouse is held; <strong>button</strong> treats each cell as a momentary key with press/release callbacks and no stored value; <strong>colorselect</strong> cycles each cell through a list of colours on each click, with each colour mapped to a semantic value; <strong>radio</strong> allows exactly one cell to be selected at a time — clicking a cell selects it and clears all others, clicking it again deselects it. Optional horizontal and vertical grouping draws a bevel separator every N cells. Double-click the label to reset all cells to their initial values.</p>
 
     <div class="sig">new GridPad(opts)</div>
 
@@ -987,7 +1003,7 @@ const loop = new IconButton({
         <tr><td>x, y</td><td>number</td><td>0</td><td>Top-left position.</td></tr>
         <tr><td>rows</td><td>number</td><td>4</td><td>Number of rows.</td></tr>
         <tr><td>cols</td><td>number</td><td>4</td><td>Number of columns.</td></tr>
-        <tr><td>mode</td><td>string</td><td>'toggle'</td><td><code>'toggle'</code> — click to flip 0/1 · <code>'percent'</code> — hold to raise/lower · <code>'button'</code> — momentary press · <code>'colorselect'</code> — click to cycle through colours.</td></tr>
+        <tr><td>mode</td><td>string</td><td>'toggle'</td><td><code>'toggle'</code> — click to flip 0/1 · <code>'percent'</code> — hold to raise/lower · <code>'button'</code> — momentary press · <code>'colorselect'</code> — click to cycle through colours · <code>'radio'</code> — one cell selected at a time.</td></tr>
         <tr><td>options</td><td>array</td><td>[]</td><td><em>colorselect mode only.</em> Each entry is either a colour string (<code>'red'</code>, <code>'#ff0000'</code>) or an object <code>{ color, value }</code> where <code>value</code> is the semantic value returned by <code>onChange</code>. When <code>value</code> is omitted it defaults to the colour string.</td></tr>
         <tr><td>cellSize</td><td>number</td><td>20</td><td>Pixel size of each square cell.</td></tr>
         <tr><td>cellGap</td><td>number</td><td>2</td><td>Gap in pixels between cells.</td></tr>
@@ -1000,7 +1016,6 @@ const loop = new IconButton({
         <tr><td>theme</td><td>object</td><td>{}</td><td>Partial theme override. See <a href="#themes">Themes</a>.</td></tr>
         <tr><td>onChange</td><td>function</td><td>null</td><td><code>onChange({r, c, value, values, state}[, control])</code> — called when any cell changes. <code>r</code>/<code>c</code> are the cell coordinates, <code>value</code> is that cell's new value, <code>values</code> is the full 2-D grid, and <code>state</code> is <code>'change'</code> (toggle/percent/colorselect), <code>'on'</code> (button press), <code>'off'</code> (button release), or <code>'reset'</code> (label double-click).</td></tr>
         <tr><td>onRelease</td><td>function</td><td>null</td><td><code>onRelease({r, c, value, values, state}[, control])</code> — called on mouse release with the same payload as <code>onChange</code>.</td></tr>
-        <tr><td>onPress(row, col)</td><td>function</td><td>null</td><td>Button mode only — called with the row and column of the pressed cell.</td></tr>
 </tbody>
     </table>
 
@@ -1028,7 +1043,7 @@ const loop = new IconButton({
     <table class="opts">
       <thead><tr><th>Action</th><th>Effect</th></tr></thead>
       <tbody>
-        <tr><td>Press cell</td><td>Cell highlights; <code>onPress(row, col)</code> and <code>onChange({r, c, value, values, state:'on'})</code> fire.</td></tr>
+        <tr><td>Press cell</td><td>Cell highlights; <code>onChange({r, c, value, values, state:'on'})</code> fires.</td></tr>
         <tr><td>Release</td><td>Cell returns to default; <code>onRelease({r, c, value, values, state:'off'})</code> fires.</td></tr>
       </tbody>
     </table>
@@ -1043,13 +1058,25 @@ const loop = new IconButton({
       </tbody>
     </table>
 
+    <h3>Interaction — radio mode</h3>
+    <table class="opts">
+      <thead><tr><th>Action</th><th>Effect</th></tr></thead>
+      <tbody>
+        <tr><td>Click an unselected cell</td><td>Select it (value → 1) and clear all other cells (value → 0).</td></tr>
+        <tr><td>Click the selected cell</td><td>Deselect it (value → 0); no cell is active.</td></tr>
+      </tbody>
+    </table>
+
     <h3>Public API</h3>
     <table class="opts">
       <thead><tr><th>Member</th><th>Description</th></tr></thead>
       <tbody>
         <tr><td><code>values</code> (getter)</td><td>Returns a deep copy of the 2-D values array. In colorselect mode returns semantic values, not indices.</td></tr>
         <tr><td><code>getValue(r, c)</code></td><td>Returns the value at row <code>r</code>, column <code>c</code>. In colorselect mode returns the semantic value of the current colour.</td></tr>
-        <tr><td><code>setValue(r, c, v)</code></td><td>Sets the value at <code>(r, c)</code>. In toggle mode snapped to 0/1; percent clamped 0–1; colorselect accepts an index integer.</td></tr>
+        <tr><td><code>setValue(r, c, v)</code></td><td>Sets the value at <code>(r, c)</code>. In toggle mode snapped to 0/1; percent clamped 0–1; colorselect accepts an index integer. In radio mode, setting a cell to 1 automatically clears all other cells first.</td></tr>
+        <tr><td><code>highlightCell(r, c, on)</code></td><td>Sets the highlight state of cell <code>(r, c)</code>. Pass <code>true</code> to highlight, <code>false</code> to clear. Out-of-range coordinates are silently ignored.</td></tr>
+        <tr><td><code>highlightRow(r, on)</code></td><td>Sets the highlight state of every cell in row <code>r</code>. Pass <code>true</code> to highlight the entire row, <code>false</code> to clear it.</td></tr>
+        <tr><td><code>highlightCol(c, on)</code></td><td>Sets the highlight state of every cell in column <code>c</code>. Pass <code>true</code> to highlight the entire column, <code>false</code> to clear it.</td></tr>
       </tbody>
     </table>
 
@@ -1108,6 +1135,23 @@ const loop = new IconButton({
 });</textarea>
       </div>
       <iframe class="example-frame" src="example.html?c=gridpad_colorselect" width="160" height="155" scrolling="no" frameborder="0" loading="lazy" title="GridPad colorselect live example"></iframe>
+    </div>
+
+    <h3>Example — radio mode</h3>
+    <div class="example-row">
+      <div class="live-editor">
+        <div class="live-hint">editable — changes update the preview</div>
+        <textarea class="live-code" spellcheck="false">const sel = new GridPad({
+  x: 20, y: 22,
+  rows: 4, cols: 4,
+  mode: 'radio',
+  cellSize: 20,
+  hGroup: 2, vGroup: 2,
+  label: 'SELECT',
+  onChange: ({r, c, value, values, state}) => console.log(r, c, value, state),
+});</textarea>
+      </div>
+      <iframe class="example-frame" src="example.html?c=gridpad_radio" width="160" height="155" scrolling="no" frameborder="0" loading="lazy" title="GridPad radio live example"></iframe>
     </div>
 
   <section id="piano">

@@ -128,6 +128,7 @@ const SIZES = {
   gridpad_toggle:        [160, 155],
   gridpad_percent:       [160, 155],
   gridpad_colorselect:   [160, 155],
+  gridpad_radio:         [160, 155],
   piano_basic:     [300, 140],
   piano_chord:     [300, 140],
   adsr:            [260, 160],
@@ -611,6 +612,17 @@ const seq = new GridPad({
     { color: '#0055cc', value: 'blue'  },
     { color: '#22aa44', value: 'green' },
   ],
+  onChange: ({r, c, value, values, state}) => console.log(r, c, value, state),
+});`,
+
+  gridpad_radio: `\
+const sel = new GridPad({
+  x: 20, y: 22,
+  rows: 4, cols: 4,
+  mode: 'radio',
+  cellSize: 20,
+  hGroup: 2, vGroup: 2,
+  label: ${label || "'SELECT'"},
   onChange: ({r, c, value, values, state}) => console.log(r, c, value, state),
 });`,
 

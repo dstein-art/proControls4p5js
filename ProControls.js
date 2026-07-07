@@ -3987,14 +3987,16 @@ class MultiDial extends ProControl {
 window.MultiDial = MultiDial;
 
 // ─── GridPad ──────────────────────────────────────────────────────────────────
-// A 2-D grid of cells in two modes:
+// A 2-D grid of cells in several modes:
 //   'toggle'  — click to flip each cell 0 ↔ 1
 //   'percent' — hold left/right click to raise/lower a 0–1 value per cell;
 //               double-click snaps to 0 or 1
+//   'radio'   — exactly one cell is on at a time; clicking a cell selects it
+//               and deselects all others; clicking the active cell deselects it
 //
 // Options:
 //   rows, cols        grid dimensions
-//   mode              'toggle' (default) | 'percent'
+//   mode              'toggle' (default) | 'percent' | 'radio'
 //   cellSize          pixel size of each cell (default 20)
 //   cellGap           gap between cells (default 2)
 //   hGroup / vGroup   draw a bevel separator every N cols/rows (0 = none)
@@ -4134,7 +4136,12 @@ class GridPad extends ProControl {
     if (r < 0 || r >= this.rows || c < 0 || c >= this.cols) return;
     if (this.mode === 'colorselect') {
       this._vals[r][c] = constrain(Math.round(v), 0, Math.max(0, this._options.length - 1));
-    } else if (this.mode === 'toggle') {
+    } else if (this.mode === 'toggle' || this.mode === 'radio') {
+      if (this.mode === 'radio' && v) {
+        for (let rr = 0; rr < this.rows; rr++)
+          for (let cc = 0; cc < this.cols; cc++)
+            this._vals[rr][cc] = 0;
+      }
       this._vals[r][c] = v ? 1 : 0;
     } else {
       this._vals[r][c] = constrain(v, 0, 1);
@@ -4185,7 +4192,7 @@ class GridPad extends ProControl {
           fill(optColor ? color(optColor) : dimC);
         } else {
           const val = this._vals[r][c];
-          fill(this.mode === 'toggle' ? (val ? litC : dimC) : lerpColor(dimC, litC, val));
+          fill((this.mode === 'toggle' || this.mode === 'radio') ? (val ? litC : dimC) : lerpColor(dimC, litC, val));
         }
         rect(this._colX(c), this._rowY(r), this.cellSize, this.cellSize, 2);
       }
@@ -4306,6 +4313,16 @@ class GridPad extends ProControl {
       return;
     }
 
+    if (this.mode === 'radio') {
+      const wasOn = !!this._vals[r][c];
+      for (let rr = 0; rr < this.rows; rr++)
+        for (let cc = 0; cc < this.cols; cc++)
+          this._vals[rr][cc] = 0;
+      this._vals[r][c] = wasOn ? 0 : 1;
+      this._fireChange(this._cellPayload(r, c, 'change'));
+      return;
+    }
+
     if (this.mode === 'colorselect') {
       const n = this._options.length;
       if (n > 0) {
@@ -4319,7 +4336,6 @@ class GridPad extends ProControl {
     if (this.mode === 'button') {
       this._pressedCell = { r, c };
       this._active      = true;
-      if (this.onPress) this.onPress(r, c);
       this._fireChange(this._cellPayload(r, c, 'on'));
       return;
     }

@@ -983,7 +983,8 @@ const pad = new XYPad({
       A <strong>GridPad</strong> is a grid of interactive cells — think of a step sequencer on a drum
       machine, or the launch pads on a hardware controller. Each cell can behave in different ways
       depending on the <code>mode</code> you choose: cells can toggle on and off, hold a continuous
-      value you fill by holding the mouse, or each display a chosen color from a palette.
+      value you fill by holding the mouse, each display a chosen color from a palette, or work in
+      <strong>radio</strong> mode where only one cell can be selected at a time.
     </p>
 
     <!-- Step 1 -->
@@ -1070,7 +1071,7 @@ const seq = new GridPad({
         </div>
         <iframe class="example-frame" src="example.html?c=gridpad_colorselect" width="160" height="155" scrolling="no" frameborder="0" loading="lazy" title="GridPad colorselect"></iframe>
       </div>
-      <p class="step-body" style="margin-top:16px">All three modes side by side:</p>
+      <p class="step-body" style="margin-top:16px">All four modes side by side:</p>
       <div class="modes-row">
         <div class="mode-item">
           <iframe class="example-frame" src="example.html?c=gridpad_toggle" width="160" height="155" scrolling="no" frameborder="0" loading="lazy" title="toggle mode"></iframe>
@@ -1084,6 +1085,10 @@ const seq = new GridPad({
           <iframe class="example-frame" src="example.html?c=gridpad_colorselect" width="160" height="155" scrolling="no" frameborder="0" loading="lazy" title="colorselect mode"></iframe>
           <div class="mode-label">'colorselect'</div>
         </div>
+        <div class="mode-item">
+          <iframe class="example-frame" src="example.html?c=gridpad_radio" width="160" height="155" scrolling="no" frameborder="0" loading="lazy" title="radio mode"></iframe>
+          <div class="mode-label">'radio'</div>
+        </div>
       </div>
     </div>
 
@@ -1091,6 +1096,45 @@ const seq = new GridPad({
     <div class="step">
       <div class="step-header">
         <span class="step-badge">Step 4</span>
+        <span class="step-title">Radio mode — one cell at a time</span>
+      </div>
+      <p class="step-body">
+        <code>mode: 'radio'</code> turns the grid into a single-selection control — like radio
+        buttons, but laid out as a 2-D pad. Clicking any cell selects it and clears all others.
+        Clicking the currently selected cell deselects it so nothing is active. This is handy for
+        choosing a scene, a scale, a preset, or anything else where only one option should be live
+        at a time.
+      </p>
+      <div class="example-row">
+        <div class="live-editor">
+          <div class="live-hint">editable — click a cell to select it</div>
+          <textarea class="live-code" spellcheck="false">const sel = new GridPad({
+  x: 20, y: 22,
+  rows: 2, cols: 4,
+  mode: 'radio',
+  cellSize: 24,
+  hGroup: 4,
+  label: 'SCENE',
+  onChange: ({r, c, value}) => {
+    if (value) console.log('scene', r * 4 + c + 1, 'selected');
+    else       console.log('deselected');
+  },
+});</textarea>
+        </div>
+        <iframe class="example-frame" src="example.html?c=gridpad_radio" width="160" height="155" scrolling="no" frameborder="0" loading="lazy" title="GridPad radio mode"></iframe>
+      </div>
+      <div class="tip">
+        <strong>Tip:</strong> Call <code>sel.setValue(r, c, 1)</code> to select a cell
+        programmatically — radio mode automatically clears all other cells first.
+        Read the active cell with <code>sel.lastCell</code> (<code>{r, c}</code>) or scan
+        <code>sel.values</code> for the cell whose value is 1.
+      </div>
+    </div>
+
+    <!-- Step 5 -->
+    <div class="step">
+      <div class="step-header">
+        <span class="step-badge">Step 5</span>
         <span class="step-title">Reading the grid with <code>onChange</code></span>
       </div>
       <p class="step-body">
