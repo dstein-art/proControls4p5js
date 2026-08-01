@@ -778,6 +778,7 @@
       <a href="advancedHelp.html#saving-data">Saving Data</a>
       <a href="advancedHelp.html#themes">Themes &amp; Styles</a>
       <a href="advancedHelp.html#events">Events</a>
+      <a href="advancedHelp.html#lfo">LFO</a>
     </div>
   </div>
   <span class="sep">·</span>
@@ -857,7 +858,7 @@
 
     <div class="sig">new VUMeter(opts)</div>
 
-    <div class="note"><strong>Inherits all AnalogSlider options.</strong> Defaults overridden: <code>readout: 'db'</code>, <code>showScale: false</code>, <code>min: 0</code>, <code>max: 1</code>.</div>
+    <div class="note"><strong>Inherits all AnalogSlider options.</strong> Defaults overridden: <code>readout: 'db'</code>, <code>showScale: false</code>, <code>min: 0</code>, <code>max: 1</code>. <code>showReadout: false</code> drops the default height to 166 (vertical) / 32 (horizontal).</div>
 
     <h3>Additional options</h3>
     <table class="opts">
@@ -895,7 +896,7 @@
 
     <div class="sig">new VUDial(opts)</div>
 
-    <div class="note"><strong>Inherits all Dial options.</strong> Defaults overridden: <code>readout: 'db'</code>, <code>showScale: false</code>, <code>min: 0</code>, <code>max: 1</code>.</div>
+    <div class="note"><strong>Inherits all Dial options.</strong> Defaults overridden: <code>readout: 'db'</code>, <code>showScale: false</code>, <code>min: 0</code>, <code>max: 1</code>. With <code>showReadout: false</code> the panel shrinks to <code>size + 15</code> (label) or exactly <code>size</code> (no label), leaving just the LED ring.</div>
 
     <h3>Additional options</h3>
     <table class="opts">

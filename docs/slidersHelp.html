@@ -779,6 +779,7 @@
       <a href="advancedHelp.html#saving-data">Saving Data</a>
       <a href="advancedHelp.html#themes">Themes &amp; Styles</a>
       <a href="advancedHelp.html#events">Events</a>
+      <a href="advancedHelp.html#lfo">LFO</a>
     </div>
   </div>
   <span class="sep">·</span>
@@ -854,9 +855,10 @@
       <tbody>
         <tr><td>horizontal</td><td>boolean</td><td>false</td><td>When <code>true</code>, the fader runs left-to-right instead of bottom-to-top. Default <code>width</code> becomes 180 and default <code>height</code> becomes 44. <code>showScale</code> defaults to <code>false</code> in horizontal mode.</td></tr>
         <tr><td>width</td><td>number</td><td>auto / 180</td><td>Panel width. Vertical: auto-sized to fit tick labels when <code>showScale</code> is true. Horizontal: defaults to 180.</td></tr>
-        <tr><td>height</td><td>number</td><td>180 / 44</td><td>Panel height. Vertical default 180, horizontal default 44.</td></tr>
+        <tr><td>height</td><td>number</td><td>180 / 44</td><td>Panel height. Vertical default 180, horizontal default 44 — or 166 / 32 when <code>showReadout</code> is <code>false</code>.</td></tr>
         <tr><td>readout</td><td>string</td><td>'raw'</td><td><code>'raw'</code> — numeric value · <code>'percent'</code> — 0–100% · <code>'db'</code> — dB relative to max (shows <code>-∞</code> at min).</td></tr>
-        <tr><td>decimals</td><td>number</td><td>2</td><td>Decimal places for the <code>'raw'</code> readout.</td></tr>
+        <tr><td>showReadout</td><td>boolean</td><td>true</td><td>Draw the value box at the bottom of the panel. Set <code>false</code> to hide it; the default <code>height</code> then shrinks to 166 (vertical) or 32 (horizontal) since the space is no longer needed. An explicit <code>height</code> always wins. The drag tooltip still shows the value while you move the cap.</td></tr>
+        <tr><td>decimals</td><td>number</td><td>2</td><td>Decimal places for the readout. Applies to <code>'raw'</code>, <code>'percent'</code>, and <code>'db'</code> alike. Leave it unset and each format keeps its own default precision (<code>'raw'</code> 2dp, <code>'db'</code> and <code>'percent'</code> 1dp); set it explicitly — including <code>0</code> — and every format honours it.</td></tr>
         <tr><td>showScale</td><td>boolean</td><td>true / false</td><td>Draw tick marks and numeric labels along the track. Defaults <code>true</code> vertical, <code>false</code> horizontal.</td></tr>
         <tr><td>style</td><td>string</td><td>'knob'</td><td>Visual style — <code>'knob'</code> (default), <code>'wheel'</code> (cylinder with scrolling ribs), <code>'button'</code> (minimal circular cap). Works for both vertical and horizontal orientations. See slider styles below.</td></tr>
         <tr><td>showFader</td><td>boolean</td><td>true</td><td>Show or hide the draggable cap. <code>false</code> = display-only meter.</td></tr>
@@ -923,7 +925,8 @@
         <tr><td>min</td><td>number</td><td>0</td><td>Shared minimum (overridable per-slider).</td></tr>
         <tr><td>max</td><td>number</td><td>1</td><td>Shared maximum (overridable per-slider).</td></tr>
         <tr><td>readout</td><td>string</td><td>'raw'</td><td>Shared readout format — <code>'raw'</code>, <code>'db'</code>, or <code>'pct'</code> (overridable per-slider).</td></tr>
-        <tr><td>decimals</td><td>number</td><td>2</td><td>Shared decimal places (overridable per-slider).</td></tr>
+        <tr><td>showReadout</td><td>boolean</td><td>true</td><td>Shared toggle for the per-slider value boxes. When <code>false</code>, the child <code>height</code> shrinks to 166 (vertical) or 32 (horizontal). Overridable per-slider, but a per-slider override only hides the box — every child keeps the bank's shared height so the row stays aligned.</td></tr>
+        <tr><td>decimals</td><td>number</td><td>2</td><td>Shared decimal places for every readout format (overridable per-slider). Unset leaves each format at its own default precision.</td></tr>
         <tr><td>scale</td><td>string</td><td>'linear'</td><td>Shared scale — <code>'linear'</code> or <code>'log'</code> (overridable per-slider).</td></tr>
         <tr><td>horizontal</td><td>boolean</td><td>false</td><td>When <code>true</code>, each child is a horizontal slider and the group stacks them vertically. Default <code>width</code> becomes 180 and default <code>height</code> becomes 44 per slider.</td></tr>
         <tr><td>gap</td><td>number</td><td>4</td><td>Pixel gap between adjacent sliders.</td></tr>
@@ -1032,7 +1035,8 @@
         <tr><td>valueHigh</td><td>number</td><td>max</td><td>Initial upper handle value.</td></tr>
         <tr><td>horizontal</td><td>boolean</td><td>false</td><td>When <code>true</code>, renders as a horizontal slider. Width/height defaults swap accordingly.</td></tr>
         <tr><td>readout</td><td>string</td><td>'raw'</td><td>Value format — <code>'raw'</code>, <code>'percent'</code>, or <code>'db'</code>.</td></tr>
-        <tr><td>decimals</td><td>number</td><td>2</td><td>Decimal places for <code>'raw'</code> readout.</td></tr>
+        <tr><td>showReadout</td><td>boolean</td><td>true</td><td>Draw the <code>low – high</code> value box. Set <code>false</code> to hide it; the default <code>height</code> then shrinks to 166 (vertical) or 32 (horizontal).</td></tr>
+        <tr><td>decimals</td><td>number</td><td>2</td><td>Decimal places for the readout. Applies to <code>'raw'</code>, <code>'percent'</code>, and <code>'db'</code> alike. Leave it unset and each format keeps its own default precision (<code>'raw'</code> 2dp, <code>'db'</code> and <code>'percent'</code> 1dp, 0dp for <code>'percent'</code> on RangeSlider); set it explicitly — including <code>0</code> — and every format honours it.</td></tr>
         <tr><td>showScale</td><td>boolean</td><td>true (v) / false (h)</td><td>Draw tick marks and value labels alongside the track.</td></tr>
         <tr><td>showFader</td><td>boolean</td><td>true</td><td>Draw the cap handles. Set to <code>false</code> to show only the range fill (display-only mode).</td></tr>
         <tr><td>label</td><td>string</td><td>''</td><td>Caption drawn at the top of the panel.</td></tr>
@@ -1103,7 +1107,8 @@
       <tbody>
         <tr><td>size</td><td>number</td><td>70</td><td>Square panel size in pixels. Knob, arc, and scale all scale proportionally.</td></tr>
         <tr><td>readout</td><td>string</td><td>'raw'</td><td>Same as AnalogSlider: <code>'raw'</code>, <code>'percent'</code>, <code>'db'</code>.</td></tr>
-        <tr><td>decimals</td><td>number</td><td>2</td><td>Decimal places for the <code>'raw'</code> readout.</td></tr>
+        <tr><td>showReadout</td><td>boolean</td><td>true</td><td>Draw the value box under the dial. Set <code>false</code> to hide it; the panel height shrinks from <code>size + 26</code> to <code>size + 15</code> — just the label band — or to exactly <code>size</code> when there is no <code>label</code> either. The drag tooltip still shows the value. Height is fixed at construction, so set <code>label</code> in the same options object.</td></tr>
+        <tr><td>decimals</td><td>number</td><td>2</td><td>Decimal places for the readout. Applies to <code>'raw'</code>, <code>'percent'</code>, and <code>'db'</code> alike. Leave it unset and each format keeps its own default precision (<code>'raw'</code> 2dp, <code>'db'</code> and <code>'percent'</code> 1dp); set it explicitly — including <code>0</code> — and every format honours it.</td></tr>
         <tr><td>showScale</td><td>boolean</td><td>false</td><td>Draw tick marks and labels around the arc. Increase <code>size</code> if labels clip.</td></tr>
         <tr><td>showKnob</td><td>boolean</td><td>true</td><td>Show or hide the knob body. <code>false</code> = arc-only display (used by VUDial).</td></tr>
         <tr><td>style</td><td>string</td><td>'classic'</td><td>Knob visual style — <code>'classic'</code> · <code>'rubber'</code> · <code>'grooved'</code> · <code>'pointer'</code>. See dial styles below.</td></tr>
@@ -1172,7 +1177,8 @@
         <tr><td>min</td><td>number</td><td>0</td><td>Shared minimum (overridable per-dial).</td></tr>
         <tr><td>max</td><td>number</td><td>1</td><td>Shared maximum (overridable per-dial).</td></tr>
         <tr><td>readout</td><td>string</td><td>'raw'</td><td>Shared readout format (overridable per-dial).</td></tr>
-        <tr><td>decimals</td><td>number</td><td>2</td><td>Shared decimal places (overridable per-dial).</td></tr>
+        <tr><td>showReadout</td><td>boolean</td><td>true</td><td>Shared toggle for the per-dial value boxes. When <code>false</code>, each dial panel shrinks to <code>size + 15</code> tall (or <code>size</code> for unlabelled dials). Overridable per-dial — note that a per-dial override changes only that dial's height, so mixing values leaves the panels uneven.</td></tr>
+        <tr><td>decimals</td><td>number</td><td>2</td><td>Shared decimal places for every readout format (overridable per-dial). Unset leaves each format at its own default precision.</td></tr>
         <tr><td>horizontal</td><td>boolean</td><td>true</td><td>When <code>true</code> (default), dials are arranged in a horizontal row. When <code>false</code>, dials are stacked in a vertical column.</td></tr>
         <tr><td>style</td><td>string</td><td>'classic'</td><td>Shared knob style — <code>'classic'</code>, <code>'rubber'</code>, <code>'grooved'</code>, <code>'pointer'</code> (overridable per-dial).</td></tr>
         <tr><td>gap</td><td>number</td><td>4</td><td>Pixel gap between adjacent dials.</td></tr>

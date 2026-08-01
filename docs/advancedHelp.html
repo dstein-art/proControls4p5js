@@ -554,6 +554,7 @@
       <a href="advancedHelp.html#saving-data">Saving Data</a>
       <a href="advancedHelp.html#themes">Themes &amp; Styles</a>
       <a href="advancedHelp.html#events">Events</a>
+      <a href="advancedHelp.html#lfo">LFO</a>
     </div>
   </div>
   <span class="sep">·</span>
@@ -612,6 +613,7 @@
     <a href="#saving-data">Saving Data</a>
     <a href="#themes">Themes &amp; Styles</a>
     <a href="#events">Events</a>
+    <a href="#lfo">LFO</a>
 
 
   <!-- ═════════════════════════════════════════════════════════════════════════════════ -->
@@ -904,6 +906,85 @@ panel.onChange = () => localStorage.<span class="fn">setItem</span>(<span class=
     <p class="desc">Registered library methods and sketch-level event functions both fire independently — they don't conflict. You can still define <code>mousePressed()</code> in your sketch for other logic.</p>
 
     <div class="note"><strong>Multi-touch:</strong> p5.js maps only the first touch to <code>mouseX/mouseY</code>, so only one control can be manipulated at a time. Two-finger gestures are unaffected.</div>
+  </section>
+
+
+  <hr>
+
+  <!-- ═════════════════════════════════════════════════════════════════════════════════ -->
+  <!-- LFO -->
+  <!-- ═════════════════════════════════════════════════════════════════════════════════ -->
+
+  <section id="lfo">
+    <h2>LFO</h2>
+    <p class="desc">A <strong>low-frequency oscillator</strong> — a visual modulation source. It draws a live scope of its waveform with a playhead riding the current phase, and every frame it advances that phase from <code>millis()</code> (time-based, so it stays phase-accurate even when the frame rate dips), updates <code>value</code> to <code>−depth…+depth</code>, fires <code>onChange</code>, and drives any <code>modulate()</code> targets. Waveforms: <code>sine</code>, <code>triangle</code>, <code>saw</code>, <code>square</code>.</p>
+
+    <div class="note"><strong>The scope is a meter, not the modulation.</strong> Its display refreshes at frame rate (~60fps), which is all the eye can see. To modulate <em>sound</em> faster than that, call <code>connectAudio()</code> — it wires a native Web Audio oscillator straight into the target parameter, so the modulation runs in the audio thread, sample-accurate, with no per-frame JavaScript and no 60/sec cap.</div>
+
+    <h3>Driving another control</h3>
+    <p class="desc">Point the LFO at any property of any control. The output is mapped into the range you give (or the target's own <code>min</code>/<code>max</code>).</p>
+    <pre><code><span class="kw">let</span> lfo = <span class="kw">new</span> <span class="fn">LFO</span>({ label: <span class="str">'Wobble'</span>, rate: <span class="num">2</span>, depth: <span class="num">1</span>, waveform: <span class="str">'sine'</span> });
+<span class="kw">let</span> cutoff = <span class="kw">new</span> <span class="fn">Dial</span>({ label: <span class="str">'Cutoff'</span>, min: <span class="num">200</span>, max: <span class="num">2000</span> });
+
+<span class="cmt">// sweep the dial between 200 and 2000 at 2 Hz</span>
+lfo.<span class="fn">modulate</span>(cutoff, <span class="str">'value'</span>, { min: <span class="num">200</span>, max: <span class="num">2000</span> });</code></pre>
+
+    <h3>Modulating sound (connectAudio)</h3>
+    <p class="desc">Wire the LFO into a Web Audio <code>AudioParam</code> — here the volume of a <a href="https://p5js.org/reference/#/p5.Oscillator" target="_blank">p5.sound</a> oscillator. The oscillator's signal is <em>summed</em> onto the param, so set the param's center first (<code>osc.amp(0.5)</code>); <code>depth</code> is the swing in the param's own units.</p>
+    <pre><code><span class="kw">let</span> osc, lfo, playing = <span class="kw">false</span>;
+
+<span class="kw">function</span> <span class="fn">setup</span>() {
+  <span class="fn">createCanvas</span>(<span class="num">520</span>, <span class="num">420</span>);
+  osc = <span class="kw">new</span> p5.<span class="fn">Oscillator</span>(<span class="num">220</span>, <span class="str">'sine'</span>);
+  osc.<span class="fn">amp</span>(<span class="num">0.5</span>);                 <span class="cmt">// center volume the LFO swings around</span>
+
+  lfo = <span class="kw">new</span> <span class="fn">LFO</span>({ label: <span class="str">'Tremolo'</span>, rate: <span class="num">5</span>, depth: <span class="num">0.5</span>, width: <span class="num">480</span> });
+
+  <span class="kw">new</span> <span class="fn">Dial</span>({ label: <span class="str">'Rate'</span>,  min: <span class="num">0.1</span>, max: <span class="num">20</span>,  value: <span class="num">5</span>,   onChange: v => lfo.<span class="fn">setRate</span>(v) });
+  <span class="kw">new</span> <span class="fn">Dial</span>({ label: <span class="str">'Depth'</span>, min: <span class="num">0</span>,   max: <span class="num">0.5</span>, value: <span class="num">0.5</span>, onChange: v => lfo.<span class="fn">setDepth</span>(v) });
+}
+
+<span class="kw">function</span> <span class="fn">draw</span>() { <span class="fn">proControlBackground</span>(); }
+
+<span class="kw">function</span> <span class="fn">mousePressed</span>() {
+  <span class="kw">if</span> (!playing) {
+    <span class="fn">userStartAudio</span>();            <span class="cmt">// audio must begin from a user gesture</span>
+    osc.<span class="fn">start</span>();
+    lfo.<span class="fn">connectAudio</span>(osc.output.gain, { depth: <span class="num">0.5</span> });  <span class="cmt">// audio-rate, sample-accurate</span>
+    playing = <span class="kw">true</span>;
+  }
+}</code></pre>
+    <p class="desc">See the full runnable version — with a waveform <code>Selector</code> and click-to-stop — in <a href="lfoExample.html" target="_blank">lfoExample.html</a>.</p>
+
+    <h3>Options</h3>
+    <table class="opts">
+      <thead><tr><th>Option</th><th>Default</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td>rate</td><td><code>1</code></td><td>Oscillation frequency in Hz.</td></tr>
+        <tr><td>depth</td><td><code>1</code></td><td>Output amplitude, 0–1. Scales the <code>value</code> swing and the connected audio gain.</td></tr>
+        <tr><td>waveform</td><td><code>'sine'</code></td><td><code>'sine'</code> · <code>'triangle'</code> · <code>'saw'</code> · <code>'square'</code>. All phase-aligned, so switching mid-run doesn't jump the output.</td></tr>
+        <tr><td>running</td><td><code>true</code></td><td>Whether the phase advances. Toggle with <code>start()</code> / <code>stop()</code>.</td></tr>
+        <tr><td>width / height</td><td><code>220</code> / <code>120</code></td><td>Size of the scope display.</td></tr>
+        <tr><td>waveColor</td><td><code>null</code></td><td>Waveform line color. <code>null</code> uses <code>theme.capIndicator</code>.</td></tr>
+        <tr><td>phase</td><td><code>0</code></td><td>Starting phase, 0–1.</td></tr>
+      </tbody>
+    </table>
+    <p class="desc">Plus the common options (<code>x</code>, <code>y</code>, <code>label</code>, <code>name</code>, <code>onChange</code>, <code>theme</code>, <code>disabled</code>) — see <a href="gettingStarted.html">Getting Started</a>.</p>
+
+    <h3>Methods</h3>
+    <table class="opts">
+      <thead><tr><th>Method</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td><code>modulate(control, prop?, {min, max}?)</code></td><td>Drive a property of another control from the LFO output. Defaults to <code>'value'</code> over the target's own range.</td></tr>
+        <tr><td><code>connectAudio(param, {depth, center}?)</code></td><td>Wire a native Web Audio oscillator into an <code>AudioParam</code>. The signal is summed onto the param; <code>depth</code> is the swing in param units, <code>center</code> optionally sets the param's base value.</td></tr>
+        <tr><td><code>disconnectAudio()</code></td><td>Stop and tear down the audio oscillator.</td></tr>
+        <tr><td><code>setRate(hz)</code> · <code>setDepth(d)</code> · <code>setWaveform(w)</code></td><td>Retune live. When audio is connected these also nudge the audio nodes click-free (via <code>setTargetAtTime</code>) — a couple of calls, not a per-frame stream.</td></tr>
+        <tr><td><code>start()</code> · <code>stop()</code></td><td>Resume / pause phase advance.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Why not just push updates every frame?</h3>
+    <p class="desc">The p5 draw loop — and therefore anything the LFO does per frame — is capped at the frame rate (~60fps); <code>requestAnimationFrame</code> is locked to the display refresh too. That's plenty for anything you can <em>see</em>, but for audio it would sound stepped and still undersample. So the LFO does two things at once: the frame-rate scope for the eye, and, via <code>connectAudio()</code>, sample-accurate modulation in the audio thread for the ear. The two share <code>rate</code> and <code>waveform</code>, so the picture tracks what you hear.</p>
   </section>
 
 

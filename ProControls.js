@@ -1,6 +1,6 @@
 // ProControls.js — base class + Slider for p5.js
 // Copyright © David Stein 2026
-// Last updated: 2026-06-16 — commit 0546e3d
+// Last updated: 2026-08-01 — commit 3a66284
 
 // q5 compatibility: Define print() as a console.log wrapper
 // p5.js defines print, but q5 doesn't (and browser's native print opens dialog, not console)
@@ -789,6 +789,13 @@ class ProControl {
     pop();
   }
 
+  // `decimals` applies to every readout format when the caller sets it
+  // explicitly. When it is left at its default, each format keeps its own
+  // historical precision (dB 1dp, percent 1dp / 0dp for RangeSlider).
+  _readoutDecimals(fallback) {
+    return this._decimalsSet ? this.decimals : fallback;
+  }
+
   _drawReadout(cx, y, txt) {
     push();
     const pad = 4;
@@ -891,10 +898,12 @@ class ProControl {
 class AnalogSlider extends ProControl {
   constructor(opts = {}) {
     super(opts);
-    this.readout    = opts.readout    ?? 'raw';  // 'raw' | 'percent' | 'db'
-    this.decimals   = opts.decimals   ?? 2;
-    this.horizontal = opts.horizontal ?? false;
-    this.style      = opts.style ?? 'knob';      // 'knob' | 'wheel' | 'button'
+    this.readout     = opts.readout     ?? 'raw';  // 'raw' | 'percent' | 'db'
+    this.showReadout = opts.showReadout ?? true;   // false → hide value box, shrink panel
+    this.decimals    = opts.decimals    ?? 2;
+    this._decimalsSet = opts.decimals !== undefined;
+    this.horizontal  = opts.horizontal  ?? false;
+    this.style       = opts.style ?? 'knob';       // 'knob' | 'wheel' | 'button'
 
     // internal
     this._capH      = this.style === 'button' ? 20 : 24;
@@ -905,12 +914,12 @@ class AnalogSlider extends ProControl {
       this.showScale = opts.showScale ?? false;
       this.showFader = opts.showFader ?? true;
       this.width     = opts.width  ?? 180;
-      this.height    = opts.height ?? 44;
+      this.height    = opts.height ?? (this.showReadout ? 44 : 32);
     } else {
       const isSpecial = this.style !== 'knob';
       this.showScale = opts.showScale ?? !isSpecial;
       this.showFader = opts.showFader ?? true;
-      this.height    = opts.height ?? 180;
+      this.height    = opts.height ?? (this.showReadout ? 180 : 166);
       if (opts.width !== undefined) {
         this.width = opts.width;
       } else if (this.style === 'wheel') {
@@ -934,8 +943,9 @@ class AnalogSlider extends ProControl {
   _cloneOpts() {
     return {
       ...super._cloneOpts(),
-      readout:    this.readout,
-      decimals:   this.decimals,
+      readout:     this.readout,
+      showReadout: this.showReadout,
+      decimals:   this._decimalsSet ? this.decimals : undefined,
       horizontal: this.horizontal,
       style:      this.style,
       showScale:  this.showScale,
@@ -970,11 +980,11 @@ class AnalogSlider extends ProControl {
     const v = this.value;
     switch (this.readout) {
       case 'percent':
-        return nf(this._norm() * 100, 1, 1) + '%';
+        return nf(this._norm() * 100, 1, this._readoutDecimals(1)) + '%';
       case 'db': {
         if (v <= this.min) return '-∞';
         const db = 20 * Math.log10(v / this.max);
-        return nf(db, 1, 1) + ' dB';
+        return nf(db, 1, this._readoutDecimals(1)) + ' dB';
       }
       default:
         return nf(v, 1, this.decimals);
@@ -1016,7 +1026,7 @@ class AnalogSlider extends ProControl {
     if (this.showScale) this._drawScale(cx, trackW);
     if (this.showFader) this._drawCap(cx, this._capY());
 
-    this._drawReadout(cx, y + h - 12, this._formatReadout());
+    if (this.showReadout) this._drawReadout(cx, y + h - 12, this._formatReadout());
     this._drawLabel(cx, y + 2);
 
     if (this._active) this._drawTooltip(cx, this._capY(), this._formatReadout());
@@ -1100,7 +1110,7 @@ class AnalogSlider extends ProControl {
 
     gc.restore();
 
-    this._drawReadout(cx, y + h - 12, this._formatReadout());
+    if (this.showReadout) this._drawReadout(cx, y + h - 12, this._formatReadout());
     this._drawLabel(cx, y + 2);
     if (this._active) this._drawTooltip(cx, capY, this._formatReadout());
     if (this.disabled) this._drawDisabled(x, y, w, h);
@@ -1159,7 +1169,7 @@ class AnalogSlider extends ProControl {
       gc.restore();
     }
 
-    this._drawReadout(cx, y + h - 12, this._formatReadout());
+    if (this.showReadout) this._drawReadout(cx, y + h - 12, this._formatReadout());
     this._drawLabel(cx, y + 2);
     if (this._active) this._drawTooltip(cx, capY, this._formatReadout());
     if (this.disabled) this._drawDisabled(x, y, w, h);
@@ -1247,7 +1257,7 @@ class AnalogSlider extends ProControl {
       text(this.label, x + 4, y + 2);
       pop();
     }
-    this._drawReadout(x + w - 22, y + h - 13, this._formatReadout());
+    if (this.showReadout) this._drawReadout(x + w - 22, y + h - 13, this._formatReadout());
     if (this._active) this._drawTooltip(capX, y - 2, this._formatReadout());
     if (this.disabled) this._drawDisabled(x, y, w, h);
   }
@@ -1311,7 +1321,7 @@ class AnalogSlider extends ProControl {
       text(this.label, x + 4, y + 2);
       pop();
     }
-    this._drawReadout(x + w - 22, y + h - 13, this._formatReadout());
+    if (this.showReadout) this._drawReadout(x + w - 22, y + h - 13, this._formatReadout());
     if (this._active) this._drawTooltip(capX, y - 2, this._formatReadout());
     if (this.disabled) this._drawDisabled(x, y, w, h);
   }
@@ -1356,7 +1366,7 @@ class AnalogSlider extends ProControl {
       text(this.label, x + 4, y + 2);
       pop();
     }
-    this._drawReadout(x + w - 22, y + h - 13, this._formatReadout());
+    if (this.showReadout) this._drawReadout(x + w - 22, y + h - 13, this._formatReadout());
 
     if (this._active) this._drawTooltip(capX, y - 2, this._formatReadout());
     if (this.disabled) this._drawDisabled(x, y, w, h);
@@ -1564,15 +1574,20 @@ class AnalogSlider extends ProControl {
 class Dial extends ProControl {
   constructor(opts = {}) {
     super(opts);
-    this.size      = opts.size      ?? 70;
-    this.readout   = opts.readout   ?? 'raw';
-    this.decimals  = opts.decimals  ?? 2;
-    this.showScale = opts.showScale ?? false;
-    this.showKnob  = opts.showKnob  ?? true;
+    this.size        = opts.size        ?? 70;
+    this.readout     = opts.readout     ?? 'raw';
+    this.showReadout = opts.showReadout ?? true;  // false → hide value box, shrink panel
+    this.decimals    = opts.decimals    ?? 2;
+    this._decimalsSet = opts.decimals !== undefined;
+    this.showScale   = opts.showScale   ?? false;
+    this.showKnob    = opts.showKnob    ?? true;
     this.style = opts.style ?? opts.dialStyle ?? 'classic'; // 'classic' | 'rubber' | 'grooved' | 'pointer'
 
     this.width  = this.size;
-    this.height = this.size + 26;
+    // +26 leaves room for the label band and the readout box; without the
+    // readout only the label band is reserved — and with no label either,
+    // the panel is just the dial itself.
+    this.height = this.size + (this.showReadout ? 26 : (this.label ? 15 : 0));
 
     this._startAngle = 3 * Math.PI / 4;  // 7:30 o'clock (min)
     this._sweepAngle = 3 * Math.PI / 2;  // 270° clockwise sweep
@@ -1582,9 +1597,10 @@ class Dial extends ProControl {
   _cloneOpts() {
     return {
       ...super._cloneOpts(),
-      size:      this.size,
-      readout:   this.readout,
-      decimals:  this.decimals,
+      size:        this.size,
+      readout:     this.readout,
+      showReadout: this.showReadout,
+      decimals:  this._decimalsSet ? this.decimals : undefined,
       showScale: this.showScale,
       showKnob:  this.showKnob,
       style:     this.style,
@@ -1600,7 +1616,7 @@ class Dial extends ProControl {
   _cy()     { return this.y + this.size / 2; }
   _arcR()   { return this._getDialSize() * 0.36; }
   _knobR()  { return this._arcR() - 6; }
-  _panelH() { return this.size + 26; }
+  _panelH() { return this.height; }
 
   _valueAngle() {
     return this._startAngle + this._norm() * this._sweepAngle;
@@ -1610,11 +1626,11 @@ class Dial extends ProControl {
     const v = this.value;
     switch (this.readout) {
       case 'percent':
-        return nf(this._norm() * 100, 1, 1) + '%';
+        return nf(this._norm() * 100, 1, this._readoutDecimals(1)) + '%';
       case 'db': {
         if (v <= this.min) return '-∞';
         const db = 20 * Math.log10(v / this.max);
-        return nf(db, 1, 1) + ' dB';
+        return nf(db, 1, this._readoutDecimals(1)) + ' dB';
       }
       default:
         return nf(v, 1, this.decimals);
@@ -1651,7 +1667,7 @@ class Dial extends ProControl {
     }
 
     this._drawLabel(cx, y + s + 2);
-    this._drawReadout(cx, y + ph - 13, this._formatReadout());
+    if (this.showReadout) this._drawReadout(cx, y + ph - 13, this._formatReadout());
 
     if (this._active) this._drawTooltip(cx, y + 4, this._formatReadout());
     if (this.disabled) this._drawDisabled(x, y, s, ph);
@@ -3000,6 +3016,229 @@ class ADSRDisplay extends ProControl {
   }
 }
 
+// ─── LFO ─────────────────────────────────────────────────────────────────────
+// Low-frequency oscillator. A visual modulation source: it draws a live scope
+// of its waveform with a playhead riding the current phase, and each frame it
+// advances that phase from millis() (time-based, so it stays phase-accurate even
+// when the frame rate dips), updates this.value (−depth…+depth), fires onChange,
+// and drives any modulate() targets.
+//
+// The on-screen scope refreshes at frame rate (~60fps) — that's just the picture.
+// For SOUND, call connectAudio(audioParam, {depth}) to wire a native Web Audio
+// OscillatorNode straight into the target param: the modulation then runs in the
+// audio thread, sample-accurate, with zero per-frame JS and no 60/sec cap.
+//
+//   lfo = new LFO({ label: 'Tremolo', rate: 5, depth: 0.5, waveform: 'sine' });
+//   lfo.modulate(dial, 'value', { min: 200, max: 2000 });   // drive a control
+//   lfo.connectAudio(osc.output.gain, { depth: 0.5 });      // drive audio param
+//
+// waveform: 'sine' | 'triangle' | 'saw' | 'square'
+class LFO extends ProControl {
+  constructor(opts = {}) {
+    super(Object.assign({ min: -1, max: 1, value: 0 }, opts));
+    this.rate      = opts.rate      ?? 1;        // Hz
+    this.depth     = opts.depth     ?? 1;        // 0..1, scales output amplitude
+    this.waveform  = opts.waveform  ?? 'sine';   // sine|triangle|saw|square
+    this.running   = opts.running   ?? true;
+    this.width     = opts.width     ?? 220;
+    this.height    = opts.height    ?? 120;
+    this.waveColor = opts.waveColor ?? null;     // null → theme.capIndicator
+    this._phase    = opts.phase     ?? 0;        // 0..1
+    this._lastMs   = millis();
+    this._targets  = [];                          // {control, prop, min, max}
+    this._audio    = null;                         // {ctx, osc, gain, param, scale}
+  }
+
+  _cloneOpts() {
+    return {
+      ...super._cloneOpts(),
+      rate:      this.rate,
+      depth:     this.depth,
+      waveform:  this.waveform,
+      running:   this.running,
+      width:     this.width,
+      height:    this.height,
+      waveColor: this.waveColor,
+    };
+  }
+
+  // One cycle of the current waveform. p in [0,1) → [-1,1]. All shapes are
+  // phase-aligned to the sine (start at 0, rising) so switching waveform mid-run
+  // doesn't jump the output.
+  _wave(p) {
+    p = ((p % 1) + 1) % 1;
+    switch (this.waveform) {
+      case 'triangle': return 1 - 4 * Math.abs(((p + 0.25) % 1) - 0.5);
+      case 'saw':      return 2 * p - 1;
+      case 'square':   return p < 0.5 ? 1 : -1;
+      default:         return Math.sin(p * TWO_PI);
+    }
+  }
+
+  // Drive a property of another control from the LFO output.
+  //   lfo.modulate(dial);                              // dial.value over dial's min/max
+  //   lfo.modulate(dial, 'value', { min: 200, max: 2000 });
+  modulate(control, prop = 'value', range = {}) {
+    this._targets.push({
+      control,
+      prop,
+      min: range.min ?? control.min ?? 0,
+      max: range.max ?? control.max ?? 1,
+    });
+    return this;
+  }
+
+  start() { this.running = true; this._lastMs = millis(); return this; }
+  stop()  { this.running = false; return this; }
+
+  setRate(hz) {
+    this.rate = hz;
+    if (this._audio) this._audio.osc.frequency.setTargetAtTime(hz, this._audio.ctx.currentTime, 0.005);
+    return this;
+  }
+
+  setDepth(d) {
+    this.depth = d;
+    if (this._audio) this._audio.gain.gain.setTargetAtTime(d * this._audio.scale, this._audio.ctx.currentTime, 0.01);
+    return this;
+  }
+
+  setWaveform(w) {
+    this.waveform = w;
+    if (this._audio) this._audio.osc.type = (w === 'saw') ? 'sawtooth' : w;
+    return this;
+  }
+
+  // Wire a native Web Audio LFO into an AudioParam. Runs in the audio thread,
+  // sample-accurate — the visual scope above is just a meter. The oscillator's
+  // signal is SUMMED onto the param, so set the param's base/center value first
+  // (e.g. osc.amp(0.5)) or pass { center }.
+  //   depth: modulation amount in the param's own units (±depth around center).
+  connectAudio(audioParam, opts = {}) {
+    this.disconnectAudio();
+    const ctx = (typeof getAudioContext === 'function')
+      ? getAudioContext()
+      : (audioParam.context || (typeof p5 !== 'undefined' && p5.prototype.getAudioContext && p5.prototype.getAudioContext()));
+    if (!ctx) { console.warn('LFO.connectAudio: no AudioContext available'); return this; }
+    const scale  = opts.depth  ?? 1;
+    const center = opts.center;
+    const osc  = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type            = (this.waveform === 'saw') ? 'sawtooth' : this.waveform;
+    osc.frequency.value = this.rate;
+    gain.gain.value     = scale * this.depth;   // scale = full-depth units; this.depth trims it
+    if (center !== undefined) audioParam.value = center;
+    osc.connect(gain).connect(audioParam);
+    osc.start();
+    this._audio = { ctx, osc, gain, param: audioParam, scale };
+    return this;
+  }
+
+  disconnectAudio() {
+    if (!this._audio) return this;
+    try { this._audio.osc.stop(); } catch (e) { /* already stopped */ }
+    this._audio.osc.disconnect();
+    this._audio.gain.disconnect();
+    this._audio = null;
+    return this;
+  }
+
+  // Phase engine — runs every frame via the global registry tick.
+  _tickSpring() {
+    super._tickSpring();
+    const now = millis();
+    const dt  = (now - this._lastMs) / 1000;
+    this._lastMs = now;
+    if (!this.running || this.disabled) return;
+
+    this._phase = (this._phase + this.rate * dt) % 1;
+    const out   = this._wave(this._phase) * this.depth;   // −depth..+depth
+    this.value  = out;
+    this._fireChange(out);
+
+    for (const t of this._targets) {
+      const n = (out + 1) / 2;                             // −1..1 → 0..1
+      t.control[t.prop] = t.min + n * (t.max - t.min);
+    }
+  }
+
+  draw() {
+    this._markDrawn();
+    const { x, y } = this;
+    const pw = this.width;
+    const ph = this.height;
+    this._drawPanel(x, y, pw, ph);
+
+    const pad    = 8;
+    const labelH = this.label ? 14 : 0;
+    const plotW  = pw - pad * 2;
+    const plotH  = ph - pad * 2 - labelH;
+    const px     = x + pad;
+    const py     = y + pad;
+    const midY   = py + plotH / 2;
+    const amp    = (plotH / 2) * 0.9;
+    const lineC  = this.waveColor ?? this.theme.capIndicator;
+
+    const gc = drawingContext;
+    gc.save();
+
+    // Zero line
+    gc.beginPath();
+    gc.moveTo(px, midY);
+    gc.lineTo(px + plotW, midY);
+    gc.strokeStyle = this.theme.scaleTick;
+    gc.lineWidth   = 1;
+    gc.setLineDash([2, 3]);
+    gc.stroke();
+    gc.setLineDash([]);
+
+    // One cycle of the waveform across the full width, scaled by depth
+    const steps = Math.max(2, Math.floor(plotW));
+    gc.beginPath();
+    for (let i = 0; i <= steps; i++) {
+      const frac = i / steps;
+      const sx   = px + frac * plotW;
+      const sy   = midY - this._wave(frac) * this.depth * amp;
+      if (i === 0) gc.moveTo(sx, sy); else gc.lineTo(sx, sy);
+    }
+    gc.shadowBlur  = 5;
+    gc.shadowColor = lineC;
+    gc.strokeStyle = lineC;
+    gc.lineWidth   = 1.5;
+    gc.lineJoin    = 'round';
+    gc.stroke();
+    gc.shadowBlur  = 0;
+
+    // Playhead — vertical line + dot at the current phase
+    const hx = px + (((this._phase % 1) + 1) % 1) * plotW;
+    const hy = midY - this._wave(this._phase) * this.depth * amp;
+    gc.strokeStyle = this.theme.scaleTick;
+    gc.lineWidth   = 1;
+    gc.beginPath();
+    gc.moveTo(hx, py);
+    gc.lineTo(hx, py + plotH);
+    gc.stroke();
+    gc.fillStyle = lineC;
+    gc.beginPath();
+    gc.arc(hx, hy, 3, 0, TWO_PI);
+    gc.fill();
+    gc.restore();
+
+    // Rate / waveform readout, top-left
+    push();
+    textSize(8);
+    textFont(this.theme.font || 'sans-serif');
+    textAlign(LEFT, TOP);
+    fill(this.theme.scaleText);
+    noStroke();
+    text(`${this.rate.toFixed(2)} Hz  ${this.waveform}${this.running ? '' : '  (paused)'}`, px + 2, py + 2);
+    pop();
+
+    if (this.label) this._drawLabel(x + pw / 2, y + ph - labelH + 1);
+    if (this.disabled) this._drawDisabled(x, y, pw, ph);
+  }
+}
+
 // ─── Selector ────────────────────────────────────────────────────────────────
 // Mechanical drum-style selector. Drag up/down on the control (or use the
 // scroll wheel) to cycle through options. A gear wheel on the right rotates
@@ -3546,6 +3785,7 @@ window.XYPad          = XYPad;
 window.VUDial         = VUDial;
 window.LEDMeter       = LEDMeter;
 window.ADSRDisplay    = ADSRDisplay;
+window.LFO            = LFO;
 window.Selector       = Selector;
 
 // ─── MultiSlider ──────────────────────────────────────────────────────────────
@@ -3578,12 +3818,15 @@ class MultiSlider extends ProControl {
     // Shared defaults applied to every child slider
     const base = {
       horizontal:     this.horizontal,
-      height:         opts.height         ?? (this.horizontal ? 44 : 180),
+      showReadout:    opts.showReadout    ?? true,
+      height:         opts.height         ?? (this.horizontal
+                        ? ((opts.showReadout ?? true) ? 44 : 32)
+                        : ((opts.showReadout ?? true) ? 180 : 166)),
       width:          opts.width,         // undefined → AnalogSlider auto-sizes
       min:            opts.min            ?? 0,
       max:            opts.max            ?? 1,
       readout:        opts.readout        ?? 'raw',
-      decimals:       opts.decimals       ?? 2,
+      decimals:       opts.decimals,   // undefined → per-format default precision
       scale:          opts.scale          ?? 'linear',
       showScale:      opts.showScale      ?? !this.horizontal,
       springBack:     opts.springBack     ?? false,
@@ -3672,7 +3915,8 @@ class MultiSlider extends ProControl {
         min:           s.min,
         max:           s.max,
         readout:       s.readout,
-        decimals:      s.decimals,
+        showReadout:   s.showReadout,
+        decimals:      s._decimalsSet ? s.decimals : undefined,
         scale:         s.scale,
         showScale:     s.showScale,
         showFader:     s.showFader,
@@ -3801,7 +4045,8 @@ class MultiDial extends ProControl {
       min:            opts.min            ?? 0,
       max:            opts.max            ?? 1,
       readout:        opts.readout        ?? 'raw',
-      decimals:       opts.decimals       ?? 2,
+      showReadout:    opts.showReadout    ?? true,
+      decimals:       opts.decimals,   // undefined → per-format default precision
       scale:          opts.scale          ?? 'linear',
       showScale:      opts.showScale      ?? false,
       showKnob:       opts.showKnob       ?? true,
@@ -3891,7 +4136,8 @@ class MultiDial extends ProControl {
         min:           d.min,
         max:           d.max,
         readout:       d.readout,
-        decimals:      d.decimals,
+        showReadout:   d.showReadout,
+        decimals:      d._decimalsSet ? d.decimals : undefined,
         scale:         d.scale,
         showScale:     d.showScale,
         showKnob:      d.showKnob,
@@ -4932,15 +5178,17 @@ window.SliderSelector = SliderSelector;
 // ─── RangeSlider ─────────────────────────────────────────────────────────────
 // A two-handle slider that defines a low/high range.
 // opts: x, y, width, height, min, max, valueLow, valueHigh, label,
-//       readout ('raw'|'percent'|'db'), decimals, horizontal,
+//       readout ('raw'|'percent'|'db'), showReadout, decimals, horizontal,
 //       showScale, showFader, onChange(low,high), onRelease(low,high), theme
 
 class RangeSlider extends ProControl {
   constructor(opts = {}) {
     super(opts);
 
-    this.readout    = opts.readout    ?? 'raw';
+    this.readout     = opts.readout     ?? 'raw';
+    this.showReadout = opts.showReadout ?? true;  // false → hide value box, shrink panel
     this.decimals   = opts.decimals   ?? 2;
+    this._decimalsSet = opts.decimals !== undefined;
     this.horizontal = opts.horizontal ?? false;
     this.showFader  = opts.showFader  ?? true;
     this.style      = opts.style      ?? 'knob';   // 'knob' | 'button'
@@ -4957,10 +5205,10 @@ class RangeSlider extends ProControl {
 
     if (this.horizontal) {
       this.width     = opts.width     ?? 180;
-      this.height    = opts.height    ?? 44;
+      this.height    = opts.height    ?? (this.showReadout ? 44 : 32);
       this.showScale = opts.showScale ?? false;
     } else {
-      this.height    = opts.height    ?? 180;
+      this.height    = opts.height    ?? (this.showReadout ? 180 : 166);
       this.width     = opts.width     ?? 50;
       this.showScale = opts.showScale ?? true;
     }
@@ -4971,8 +5219,9 @@ class RangeSlider extends ProControl {
   _cloneOpts() {
     return {
       ...super._cloneOpts(),
-      readout:    this.readout,
-      decimals:   this.decimals,
+      readout:     this.readout,
+      showReadout: this.showReadout,
+      decimals:   this._decimalsSet ? this.decimals : undefined,
       horizontal: this.horizontal,
       showFader:  this.showFader,
       style:      this.style,
@@ -5005,10 +5254,10 @@ class RangeSlider extends ProControl {
 
   _fmt(v) {
     switch (this.readout) {
-      case 'percent': return nf(this._norm(v) * 100, 1, 0) + '%';
+      case 'percent': return nf(this._norm(v) * 100, 1, this._readoutDecimals(0)) + '%';
       case 'db':
         if (v <= this.min) return '-∞';
-        return nf(20 * Math.log10(v / this.max), 1, 1) + ' dB';
+        return nf(20 * Math.log10(v / this.max), 1, this._readoutDecimals(1)) + ' dB';
       default: return nf(v, 1, this.decimals);
     }
   }
@@ -5134,7 +5383,7 @@ class RangeSlider extends ProControl {
     }
 
     const readoutTxt = this._fmt(this.valueLow) + ' – ' + this._fmt(this.valueHigh);
-    this._drawReadout(cx, y + h - 12, readoutTxt);
+    if (this.showReadout) this._drawReadout(cx, y + h - 12, readoutTxt);
     this._drawLabel(cx, y + 2);
 
     if (this._dragging === 'low')  this._drawTooltip(cx, lowY,  this._fmt(this.valueLow));
@@ -5202,7 +5451,7 @@ class RangeSlider extends ProControl {
       pop();
     }
     const readoutTxt = this._fmt(this.valueLow) + ' – ' + this._fmt(this.valueHigh);
-    this._drawReadout(x + w / 2, y + h - 13, readoutTxt);
+    if (this.showReadout) this._drawReadout(x + w / 2, y + h - 13, readoutTxt);
 
     if (this._dragging === 'low')  this._drawTooltip(lowX,  y - 2, this._fmt(this.valueLow));
     if (this._dragging === 'high') this._drawTooltip(highX, y - 2, this._fmt(this.valueHigh));

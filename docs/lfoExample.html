@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LFO → p5.sound example — ProControls for p5.js</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { background: #111; color: #ccc; font-family: sans-serif; }
+    canvas { display: block; }
+    #hint {
+      position: fixed; left: 12px; bottom: 12px;
+      font-size: 13px; color: #888; pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="hint">Click the canvas to start / stop the sound.</div>
+
+  <!-- p5 1.9.4 + p5.sound addon + ProControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/addons/p5.sound.min.js"></script>
+  <script src="../ProControls.js"></script>
+
+  <script>
+    // ── LFO modulating the VOLUME of a p5.sound oscillator ──
+    // The LFO's on-screen scope refreshes at frame rate, but the actual volume
+    // modulation is done natively by connectAudio() in the audio thread —
+    // sample-accurate, no 60/sec cap. See ProControls.js → class LFO.
+
+    ControlStyle = 'black';
+
+    let osc;                    // the p5.sound tone we hear
+    let lfo;                    // the modulation source (visual scope)
+    let playing = false;
+    const BASE_VOL = 0.5;       // center volume the LFO swings around
+
+    function setup() {
+      createCanvas(520, 420);
+
+      // Sound source — a 220 Hz sine tone.
+      osc = new p5.Oscillator(220, 'sine');
+      osc.amp(BASE_VOL);        // base volume; the LFO adds ±depth on top
+
+      // The LFO control (full waveform display).
+      lfo = new LFO({
+        x: 20, y: 20,
+        label: 'Tremolo LFO',
+        rate: 5, depth: 0.5, waveform: 'sine',
+        width: 480, height: 150,
+      });
+
+      // Knobs that retune the LFO live. Because the LFO is wired to audio via
+      // connectAudio(), setRate/setDepth also nudge the underlying audio nodes
+      // (click-free via setTargetAtTime) — no per-frame audio writes.
+      new Dial({
+        x: 40, y: 210, label: 'Rate (Hz)',
+        min: 0.1, max: 20, value: 5,
+        onChange: v => lfo.setRate(v),
+      });
+
+      new Dial({
+        x: 180, y: 210, label: 'Depth',
+        min: 0, max: 0.5, value: 0.5,
+        onChange: v => lfo.setDepth(v),
+      });
+
+      new Selector({
+        x: 300, y: 210, label: 'Waveform', width: 160,
+        options: ['sine', 'triangle', 'saw', 'square'],
+        onChange: ({ label }) => lfo.setWaveform(label),
+      });
+    }
+
+    function draw() {
+      proControlBackground();   // themed backdrop; controls auto-draw after this
+    }
+
+    function mousePressed() {
+      // Ignore clicks that land on a control (those drive the knobs).
+      if (mouseY > 190) return;
+
+      if (!playing) {
+        userStartAudio();       // audio must begin from a user gesture
+        osc.start();
+        // Wire the LFO straight into the volume AudioParam. depth is in gain
+        // units: ±0.5 around the BASE_VOL center → volume sweeps 0…1.
+        lfo.connectAudio(osc.output.gain, { depth: 0.5 });
+        playing = true;
+      } else {
+        osc.stop();
+        lfo.disconnectAudio();
+        playing = false;
+      }
+    }
+  </script>
+</body>
+</html>
