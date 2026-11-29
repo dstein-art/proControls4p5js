@@ -779,6 +779,7 @@
       <a href="advancedHelp.html#themes">Themes &amp; Styles</a>
       <a href="advancedHelp.html#events">Events</a>
       <a href="advancedHelp.html#lfo">LFO</a>
+      <a href="upgrading.html">Upgrading to 0.9</a>
     </div>
   </div>
   <span class="sep">·</span>
@@ -833,6 +834,7 @@
   <hr>
   <!-- TOC -->
   <div class="toc">
+    <a href="#common">Methods &amp; events</a>
     <a href="#iconButton">IconButton</a>
 
     <a href="#xypad">XYPad</a>
@@ -840,7 +842,34 @@
     <a href="#piano">Piano</a>
   </div>
 
+    <h2 id="common">Methods &amp; events</h2>
+    <p class="desc">Every control on this page has these methods and properties. Each control's own section lists its options, its value and its events.</p>
 
+    <h3>Methods &amp; properties</h3>
+    <table class="opts">
+      <thead><tr><th>Member</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td><code>on(event, fn)</code></td><td>Adds a handler for an event. An event can have several handlers. Returns the control, so calls can be chained.</td></tr>
+        <tr><td><code>once(event, fn)</code></td><td>Like <code>on()</code>, but the handler runs one time only.</td></tr>
+        <tr><td><code>off(event, [fn])</code></td><td>Removes <code>fn</code>. Leave out <code>fn</code> to remove every handler for that event.</td></tr>
+        <tr><td><code>.value</code></td><td>Read/write. The control's value; its shape is listed in each section. Setting it from code fires no events.</td></tr>
+        <tr><td><code>show()</code> · <code>hide()</code></td><td>Shows or hides the control. Both return the control. Same as setting <code>.visible</code>.</td></tr>
+        <tr><td><code>.visible</code></td><td>Read/write. <code>false</code> hides the control. Option <code>visible: false</code> starts it hidden.</td></tr>
+        <tr><td><code>.disabled</code></td><td>Read/write. A disabled control keeps its value and place, is drawn dimmed, ignores the mouse and fires no events. Code can still set <code>.value</code>.</td></tr>
+        <tr><td><code>.name</code></td><td>The name used by panels (<code>panel.myPad</code>, <code>panel.values.myPad</code>). Defaults to the label in lowerCamel: label <code>'My Pad'</code> → <code>myPad</code>. With no label: <code>iconButton1</code>, <code>xyPad1</code>, <code>gridPad1</code>, <code>pianoPad1</code>.</td></tr>
+        <tr><td><code>.panel</code></td><td>The panel holding the control, or <code>null</code>.</td></tr>
+        <tr><td><code>destroy()</code></td><td>Removes the control for good: it stops drawing and responding. <code>ctrl.remove()</code> with no argument still works as an alias.</td></tr>
+      </tbody>
+    </table>
+
+    <p class="desc" style="margin-top:20px">Options such as <code>onChange</code>, <code>onRelease</code>, <code>onPress</code> and <code>onClick</code> are shortcuts for <code>on('change', fn)</code> and so on. Every handler gets <code>(value, control)</code>.</p>
+<pre><code><span class="kw">const</span> pad = <span class="kw">new</span> <span class="fn">XYPad</span>({ x: <span class="num">20</span>, y: <span class="num">20</span> });
+pad.<span class="fn">on</span>(<span class="str">'change'</span>, (value, control) =&gt; console.<span class="fn">log</span>(value.x, value.y));
+pad.<span class="fn">once</span>(<span class="str">'release'</span>, () =&gt; console.<span class="fn">log</span>(<span class="str">'first release'</span>));
+pad.<span class="fn">hide</span>();     <span class="cmt">// pad.show() brings it back</span>
+pad.<span class="fn">destroy</span>();  <span class="cmt">// removes it for good</span></code></pre>
+
+    <hr>
 
     <h2 id="iconButton">IconButton <span class="tag ext">Input</span></h2>
     <p class="desc">A square push button that renders a <a href="https://fonts.google.com/icons" target="_blank">Material Symbols</a> icon at its centre. Pass any icon name from the Material Symbols Outlined set as the <code>icon</code> option — the font is already included via the page's <code>&lt;link&gt;</code> tag. Supports momentary (default) and toggle modes. An optional text label is drawn inside the button below the icon.</p>
@@ -877,9 +906,13 @@
         <tr><td>state</td><td>boolean</td><td>false</td><td>Initial toggle state. Only meaningful when <code>toggle: true</code>.</td></tr>
         <tr><td>iconSize</td><td>number</td><td>auto</td><td>Icon font size in pixels. Defaults to <code>round(size × 0.58)</code>.</td></tr>
         <tr><td>x, y</td><td>number</td><td>0, 0</td><td>Canvas position of the top-left corner.</td></tr>
-        <tr><td>label</td><td>string</td><td>''</td><td>Text caption drawn inside the button below the icon.</td></tr>
-        <tr><td>onClick</td><td>function</td><td>null</td><td><code>onClick({buttonState, label}[, control])</code> — called on release. <code>buttonState</code> is <code>true</code> on press, <code>false</code> on release; for momentary buttons always <code>false</code>.</td></tr>
-        <tr><td>disabled</td><td>boolean</td><td>false</td><td>Suppresses all interaction and draws a disabled overlay.</td></tr>
+        <tr><td>label</td><td>string</td><td>''</td><td>Text caption drawn inside the button below the icon. Also gives the default name: <code>'PLAY'</code> → <code>play</code>.</td></tr>
+        <tr><td>onClick</td><td>function</td><td>null</td><td>Shortcut for <code>on('click', fn)</code>. Called as <code>onClick(value, control)</code> when the mouse is let go over the button. <code>value</code> is the toggle state (<code>true</code>/<code>false</code>); always <code>false</code> for a momentary button.</td></tr>
+        <tr><td>onPress</td><td>function</td><td>null</td><td>Shortcut for <code>on('press', fn)</code>. Called as <code>onPress(value, control)</code> on mouse down.</td></tr>
+        <tr><td>onChange</td><td>function</td><td>null</td><td>Shortcut for <code>on('change', fn)</code>. Toggle buttons only: called as <code>onChange(value, control)</code> with the new state.</td></tr>
+        <tr><td>onRelease</td><td>function</td><td>null</td><td>Shortcut for <code>on('release', fn)</code>. Called as <code>onRelease(value, control)</code> on mouse up, wherever the mouse is.</td></tr>
+        <tr><td>visible</td><td>boolean</td><td>true</td><td><code>false</code> starts the button hidden.</td></tr>
+        <tr><td>disabled</td><td>boolean</td><td>false</td><td>Starts disabled: drawn dimmed, ignores the mouse, fires no events.</td></tr>
         <tr><td>theme</td><td>object</td><td>{}</td><td>Partial theme override. See <a href="#themes">Themes</a>.</td></tr>
       </tbody>
     </table>
@@ -888,9 +921,22 @@
     <table class="opts">
       <thead><tr><th>Property</th><th>Description</th></tr></thead>
       <tbody>
-        <tr><td><code>.state</code></td><td>Read/write. Current toggle state (<code>true</code>/<code>false</code>). Setting programmatically does not fire <code>onClick</code>.</td></tr>
+        <tr><td><code>.value</code></td><td>Read/write. The toggle state, <code>true</code> or <code>false</code>. A momentary button is always <code>false</code>. Setting it fires no events.</td></tr>
+        <tr><td><code>.state</code></td><td>Read/write. Same as <code>.value</code>.</td></tr>
         <tr><td><code>.icon</code></td><td>Read/write. Change the displayed icon at any time.</td></tr>
+        <tr><td><code>.visible</code></td><td>Read/write. Hides or shows the button. See <a href="#common">Methods &amp; events</a>.</td></tr>
         <tr><td><code>.disabled</code></td><td>Read/write. Disables or re-enables the button.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Events</h3>
+    <table class="opts">
+      <thead><tr><th>Event</th><th>Arguments</th><th>When</th></tr></thead>
+      <tbody>
+        <tr><td>press</td><td>(value, control)</td><td>Mouse down on the button. A toggle button has already flipped.</td></tr>
+        <tr><td>change</td><td>(value, control)</td><td>Toggle buttons only: right after <code>press</code>, with the new state.</td></tr>
+        <tr><td>release</td><td>(value, control)</td><td>Mouse up after a press, wherever the mouse is.</td></tr>
+        <tr><td>click</td><td>(value, control)</td><td>Mouse up over the button, completing a click. Fires after <code>release</code>.</td></tr>
       </tbody>
     </table>
 
@@ -918,7 +964,7 @@ const loop = new IconButton({
   size: 52,
   toggle: true,
   label: 'LOOP',
-  onClick: s => console.log('loop', s),
+  onClick: (on) => console.log('loop', on),
 });</textarea>
       </div>
       <iframe class="example-frame" src="example.html?c=iconButton" width="220" height="180" scrolling="no" frameborder="0" loading="lazy" title="IconButton live example"></iframe>
@@ -927,7 +973,7 @@ const loop = new IconButton({
     <hr>
 
     <h2 id="xypad">XYPad <span class="tag">Input</span></h2>
-    <p class="desc">A two-axis drag surface. Click or drag to set X and Y values independently. Fires separate callbacks per axis. Y increases upward to match musical convention. Double-click to reset both axes to their initial values.</p>
+    <p class="desc">A two-axis drag surface. Click or drag to set X and Y values independently. Its value is <code>{ x, y }</code>; it also fires a separate event per axis. Y increases upward to match musical convention. Double-click to reset both axes to their initial values.</p>
 
     <div class="sig">new XYPad(opts)</div>
 
@@ -943,13 +989,35 @@ const loop = new IconButton({
         <tr><td>scaleX</td><td>string</td><td>'linear'</td><td><code>'linear'</code> or <code>'log'</code>. Log requires <code>minX &gt; 0</code>.</td></tr>
         <tr><td>scaleY</td><td>string</td><td>'linear'</td><td><code>'linear'</code> or <code>'log'</code>. Log requires <code>minY &gt; 0</code>.</td></tr>
         <tr><td>crosshairColor</td><td>string</td><td>theme accent</td><td>Color of the crosshair dot and lines.</td></tr>
-        <tr><td>onChangeX</td><td>function</td><td>null</td><td><code>onChangeX(x[, control])</code> — called with the new X value when only X changes.</td></tr>
-        <tr><td>onChangeY</td><td>function</td><td>null</td><td><code>onChangeY(y[, control])</code> — called with the new Y value when only Y changes.</td></tr>
-        <tr><td>onChange</td><td>function</td><td>null</td><td><code>onChange({x, y}[, control])</code> — called when either axis changes.</td></tr>
-        <tr><td>onRelease</td><td>function</td><td>null</td><td><code>onRelease({x, y}[, control])</code> — called on release.</td></tr>
+        <tr><td>onChangeX</td><td>function</td><td>null</td><td>Shortcut for <code>on('changeX', fn)</code>. Called as <code>onChangeX(x, control)</code> when X changes.</td></tr>
+        <tr><td>onChangeY</td><td>function</td><td>null</td><td>Shortcut for <code>on('changeY', fn)</code>. Called as <code>onChangeY(y, control)</code> when Y changes.</td></tr>
+        <tr><td>onChange</td><td>function</td><td>null</td><td>Shortcut for <code>on('change', fn)</code>. Called as <code>onChange({x, y}, control)</code> when either axis changes.</td></tr>
+        <tr><td>onRelease</td><td>function</td><td>null</td><td>Shortcut for <code>on('release', fn)</code>. Called as <code>onRelease({x, y}, control)</code> on release.</td></tr>
         <tr><td>springBack</td><td>boolean</td><td>false</td><td>When <code>true</code>, both axes animate back to their initial values after mouse/touch release.</td></tr>
         <tr><td>springDuration</td><td>number</td><td>1.0</td><td>Seconds for the spring animation to complete.</td></tr>
+        <tr><td>visible</td><td>boolean</td><td>true</td><td><code>false</code> starts the pad hidden.</td></tr>
+        <tr><td>disabled</td><td>boolean</td><td>false</td><td>Starts disabled: drawn dimmed, ignores the mouse, fires no events.</td></tr>
 </tbody>
+    </table>
+
+    <h3>Properties</h3>
+    <table class="opts">
+      <thead><tr><th>Property</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td><code>.value</code></td><td>Read/write. <code>{ x, y }</code>. Set one or both axes: <code>pad.value = { x: 0.2 }</code>. Setting it fires no events.</td></tr>
+        <tr><td><code>.valueX</code> · <code>.valueY</code></td><td>Read/write. One axis as a number.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Events</h3>
+    <table class="opts">
+      <thead><tr><th>Event</th><th>Arguments</th><th>When</th></tr></thead>
+      <tbody>
+        <tr><td>change</td><td>({x, y}, control)</td><td>While either axis moves, including during spring-back and on a double-click reset.</td></tr>
+        <tr><td>changeX</td><td>(x, control)</td><td>When X changes.</td></tr>
+        <tr><td>changeY</td><td>(y, control)</td><td>When Y changes.</td></tr>
+        <tr><td>release</td><td>({x, y}, control)</td><td>When the mouse is let go, and after a double-click reset.</td></tr>
+      </tbody>
     </table>
 
     <h3>Example</h3>
@@ -993,7 +1061,7 @@ const loop = new IconButton({
     <hr>
 
     <h2 id="gridpad">GridPad <span class="tag ext">Input</span></h2>
-    <p class="desc">A 2-D grid of cells with five modes: <strong>toggle</strong> flips each cell 0 ↔ 1 on click; <strong>percent</strong> raises or lowers each cell's 0–1 value while the mouse is held; <strong>button</strong> treats each cell as a momentary key with press/release callbacks and no stored value; <strong>colorselect</strong> cycles each cell through a list of colours on each click, with each colour mapped to a semantic value; <strong>radio</strong> allows exactly one cell to be selected at a time — clicking a cell selects it and clears all others, clicking it again deselects it. Optional horizontal and vertical grouping draws a bevel separator every N cells. Double-click the label to reset all cells to their initial values.</p>
+    <p class="desc">A 2-D grid of cells with five modes: <strong>toggle</strong> flips each cell 0 ↔ 1 on click; <strong>percent</strong> raises or lowers each cell's 0–1 value while the mouse is held; <strong>button</strong> treats each cell as a momentary key with press/release events and no stored value; <strong>colorselect</strong> cycles each cell through a list of colours on each click, with each colour mapped to a semantic value; <strong>radio</strong> allows exactly one cell to be selected at a time — clicking a cell selects it and clears all others, clicking it again deselects it. Optional horizontal and vertical grouping draws a bevel separator every N cells. Double-click the label to reset all cells to their initial values.</p>
 
     <div class="sig">new GridPad(opts)</div>
 
@@ -1005,7 +1073,7 @@ const loop = new IconButton({
         <tr><td>rows</td><td>number</td><td>4</td><td>Number of rows.</td></tr>
         <tr><td>cols</td><td>number</td><td>4</td><td>Number of columns.</td></tr>
         <tr><td>mode</td><td>string</td><td>'toggle'</td><td><code>'toggle'</code> — click to flip 0/1 · <code>'percent'</code> — hold to raise/lower · <code>'button'</code> — momentary press · <code>'colorselect'</code> — click to cycle through colours · <code>'radio'</code> — one cell selected at a time.</td></tr>
-        <tr><td>options</td><td>array</td><td>[]</td><td><em>colorselect mode only.</em> Each entry is either a colour string (<code>'red'</code>, <code>'#ff0000'</code>) or an object <code>{ color, value }</code> where <code>value</code> is the semantic value returned by <code>onChange</code>. When <code>value</code> is omitted it defaults to the colour string.</td></tr>
+        <tr><td>options</td><td>array</td><td>[]</td><td><em>colorselect mode only.</em> Each entry is either a colour string (<code>'red'</code>, <code>'#ff0000'</code>) or an object <code>{ color, value }</code> where <code>value</code> is the semantic value stored in the grid. When <code>value</code> is omitted it defaults to the colour string.</td></tr>
         <tr><td>cellSize</td><td>number</td><td>20</td><td>Pixel size of each square cell.</td></tr>
         <tr><td>cellGap</td><td>number</td><td>2</td><td>Gap in pixels between cells.</td></tr>
         <tr><td>hGroup</td><td>number</td><td>0</td><td>Draw a bevel separator every N columns. 0 disables.</td></tr>
@@ -1015,10 +1083,24 @@ const loop = new IconButton({
         <tr><td>rate</td><td>number</td><td>0.02</td><td>Percent change per frame while mouse is held (percent mode only).</td></tr>
         <tr><td>label</td><td>string</td><td>''</td><td>Label drawn below the grid.</td></tr>
         <tr><td>theme</td><td>object</td><td>{}</td><td>Partial theme override. See <a href="#themes">Themes</a>.</td></tr>
-        <tr><td>onChange</td><td>function</td><td>null</td><td><code>onChange({r, c, value, values, state}[, control])</code> — called when any cell changes. <code>r</code>/<code>c</code> are the cell coordinates, <code>value</code> is that cell's new value, <code>values</code> is the full 2-D grid, and <code>state</code> is <code>'change'</code> (toggle/percent/colorselect), <code>'on'</code> (button press), <code>'off'</code> (button release), or <code>'reset'</code> (label double-click).</td></tr>
-        <tr><td>onRelease</td><td>function</td><td>null</td><td><code>onRelease({r, c, value, values, state}[, control])</code> — called on mouse release with the same payload as <code>onChange</code>.</td></tr>
+        <tr><td>onChange</td><td>function</td><td>null</td><td>Shortcut for <code>on('change', fn)</code>. Called as <code>onChange(grid, control)</code> when cell values change. <code>grid</code> is the full 2-D array; <code>control.lastCell</code> says which cell.</td></tr>
+        <tr><td>onPress</td><td>function</td><td>null</td><td>Shortcut for <code>on('press', fn)</code>. Called as <code>onPress(grid, control)</code> when a cell is pressed.</td></tr>
+        <tr><td>onRelease</td><td>function</td><td>null</td><td>Shortcut for <code>on('release', fn)</code>. Called as <code>onRelease(grid, control)</code> on mouse up.</td></tr>
+        <tr><td>visible</td><td>boolean</td><td>true</td><td><code>false</code> starts the grid hidden.</td></tr>
+        <tr><td>disabled</td><td>boolean</td><td>false</td><td>Starts disabled: drawn dimmed, ignores the mouse, fires no events.</td></tr>
 </tbody>
     </table>
+
+    <h3>Events</h3>
+    <table class="opts">
+      <thead><tr><th>Event</th><th>Arguments</th><th>When</th></tr></thead>
+      <tbody>
+        <tr><td>press</td><td>(grid, control)</td><td>Mouse down on a cell, or a double-click on the label.</td></tr>
+        <tr><td>change</td><td>(grid, control)</td><td>When cell values change: on each click (toggle, radio, colorselect), every frame while a percent cell is held, and on a label reset. Not fired in button mode.</td></tr>
+        <tr><td>release</td><td>(grid, control)</td><td>Mouse up after a press.</td></tr>
+      </tbody>
+    </table>
+    <div class="note"><strong>Which cell?</strong> Read <code>control.lastCell</code>: <code>{ r, c, value, state }</code> for the cell last touched. <code>state</code> is <code>'change'</code> (toggle, radio, percent, colorselect), <code>'on'</code> / <code>'off'</code> (button mode press / release) or <code>'reset'</code> (label double-click; <code>r</code> and <code>c</code> are <code>null</code>).</div>
 
     <h3>Interaction — toggle mode</h3>
     <table class="opts">
@@ -1044,8 +1126,8 @@ const loop = new IconButton({
     <table class="opts">
       <thead><tr><th>Action</th><th>Effect</th></tr></thead>
       <tbody>
-        <tr><td>Press cell</td><td>Cell highlights; <code>onChange({r, c, value, values, state:'on'})</code> fires.</td></tr>
-        <tr><td>Release</td><td>Cell returns to default; <code>onRelease({r, c, value, values, state:'off'})</code> fires.</td></tr>
+        <tr><td>Press cell</td><td>Cell highlights; <code>press</code> fires and <code>lastCell.state</code> is <code>'on'</code>.</td></tr>
+        <tr><td>Release</td><td>Cell returns to default; <code>release</code> fires and <code>lastCell.state</code> is <code>'off'</code>.</td></tr>
       </tbody>
     </table>
 
@@ -1072,7 +1154,8 @@ const loop = new IconButton({
     <table class="opts">
       <thead><tr><th>Member</th><th>Description</th></tr></thead>
       <tbody>
-        <tr><td><code>values</code> (getter)</td><td>Returns a deep copy of the 2-D values array. In colorselect mode returns semantic values, not indices.</td></tr>
+        <tr><td><code>value</code> · <code>values</code></td><td>Read/write. A deep copy of the 2-D values array. In colorselect mode returns semantic values, not indices. Setting a grid (or part of one) fires no events.</td></tr>
+        <tr><td><code>lastCell</code></td><td><code>{ r, c, value, state }</code> for the cell last touched. <code>null</code> before the first click.</td></tr>
         <tr><td><code>getValue(r, c)</code></td><td>Returns the value at row <code>r</code>, column <code>c</code>. In colorselect mode returns the semantic value of the current colour.</td></tr>
         <tr><td><code>setValue(r, c, v)</code></td><td>Sets the value at <code>(r, c)</code>. In toggle mode snapped to 0/1; percent clamped 0–1; colorselect accepts an index integer. In radio mode, setting a cell to 1 automatically clears all other cells first.</td></tr>
         <tr><td><code>highlightCell(r, c, on)</code></td><td>Sets the highlight state of cell <code>(r, c)</code>. Pass <code>true</code> to highlight, <code>false</code> to clear. Out-of-range coordinates are silently ignored.</td></tr>
@@ -1092,7 +1175,10 @@ const loop = new IconButton({
   cellSize: 20,
   hGroup: 2, vGroup: 2,
   label: 'PATTERN',
-  onChange: ({r, c, value, values, state}) => console.log(r, c, value, state),
+  onChange: (grid, pad) => {
+    const { r, c, value } = pad.lastCell;
+    console.log(r, c, value);
+  },
 });</textarea>
       </div>
       <iframe class="example-frame" src="example.html?c=gridpad_toggle" width="160" height="155" scrolling="no" frameborder="0" loading="lazy" title="GridPad toggle live example"></iframe>
@@ -1109,7 +1195,10 @@ const loop = new IconButton({
   cellSize: 20,
   hGroup: 2, vGroup: 2,
   label: 'VELOCITY',
-  onChange: ({r, c, value, values, state}) => console.log(r, c, value, state),
+  onChange: (grid, pad) => {
+    const { r, c, value } = pad.lastCell;
+    console.log(r, c, value);
+  },
 });</textarea>
       </div>
       <iframe class="example-frame" src="example.html?c=gridpad_percent" width="160" height="155" scrolling="no" frameborder="0" loading="lazy" title="GridPad percent live example"></iframe>
@@ -1132,7 +1221,10 @@ const loop = new IconButton({
     { color: '#0055cc', value: 'blue'  },
     { color: '#22aa44', value: 'green' },
   ],
-  onChange: ({r, c, value, values, state}) => console.log(r, c, value, state),
+  onChange: (grid, pad) => {
+    const { r, c, value } = pad.lastCell;
+    console.log(r, c, value);
+  },
 });</textarea>
       </div>
       <iframe class="example-frame" src="example.html?c=gridpad_colorselect" width="160" height="155" scrolling="no" frameborder="0" loading="lazy" title="GridPad colorselect live example"></iframe>
@@ -1149,7 +1241,10 @@ const loop = new IconButton({
   cellSize: 20,
   hGroup: 2, vGroup: 2,
   label: 'SELECT',
-  onChange: ({r, c, value, values, state}) => console.log(r, c, value, state),
+  onChange: (grid, pad) => {
+    const { r, c, value } = pad.lastCell;
+    console.log(r, c, value);
+  },
 });</textarea>
       </div>
       <iframe class="example-frame" src="example.html?c=gridpad_radio" width="160" height="155" scrolling="no" frameborder="0" loading="lazy" title="GridPad radio live example"></iframe>
@@ -1170,16 +1265,40 @@ const loop = new IconButton({
         <tr><td>highlightedNotes</td><td>string[]</td><td>[]</td><td>Array of note strings to highlight visually (e.g., ['C4', 'E4', 'G4'] for a C major chord).</td></tr>
         <tr><td>width</td><td>number</td><td>500</td><td>Keyboard width in pixels.</td></tr>
         <tr><td>height</td><td>number</td><td>120</td><td>Keyboard height in pixels.</td></tr>
-        <tr><td>onChange</td><td>function</td><td>null</td><td><code>onChange({note, midi, octave, state}[, control])</code> — called when a key's state changes. <code>note</code> is the note string (e.g., 'C#4'), <code>midi</code> is the MIDI number (0-127), <code>octave</code> is the octave number, <code>state</code> is 'on' (pressed), 'off' (released), or 'highlight' (hovered).</td></tr>
-        <tr><td>onRelease</td><td>function</td><td>null</td><td><code>onRelease({note, midi, octave, state}[, control])</code> — called when the mouse is released from a pressed key. <code>state</code> is always 'off'.</td></tr>
+        <tr><td>onChange</td><td>function</td><td>null</td><td>Shortcut for <code>on('change', fn)</code>. Called as <code>onChange(key, control)</code> when a key goes down or up. <code>key</code> is <code>{note, midi, freq, octave, state}</code>: <code>note</code> is the note string (e.g., 'C#4'), <code>midi</code> is the MIDI number (0-127), <code>freq</code> is the frequency in Hz, <code>octave</code> is the octave number, <code>state</code> is 'on' (pressed) or 'off' (let go).</td></tr>
+        <tr><td>onPress</td><td>function</td><td>null</td><td>Shortcut for <code>on('press', fn)</code>. Called as <code>onPress(key, control)</code> when a key is pressed. <code>state</code> is 'on'.</td></tr>
+        <tr><td>onRelease</td><td>function</td><td>null</td><td>Shortcut for <code>on('release', fn)</code>. Called as <code>onRelease(key, control)</code> when a pressed key is let go. <code>state</code> is 'off'.</td></tr>
+        <tr><td>onHover</td><td>function</td><td>null</td><td>Shortcut for <code>on('hover', fn)</code>. Called as <code>onHover(key, control)</code> as the mouse moves over keys. <code>state</code> is 'highlight' on entering a key and 'off' on leaving it.</td></tr>
+        <tr><td>visible</td><td>boolean</td><td>true</td><td><code>false</code> starts the keyboard hidden.</td></tr>
+        <tr><td>disabled</td><td>boolean</td><td>false</td><td>Starts disabled: drawn dimmed, ignores the mouse, fires no events.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Properties</h3>
+    <table class="opts">
+      <thead><tr><th>Property</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td><code>.value</code></td><td>The last key played: <code>{note, midi, freq, octave, state}</code>. <code>state</code> is 'on' while the key is held and 'off' after.</td></tr>
+        <tr><td><code>.highlightedNotes</code></td><td>Write. Set an array of note strings to change the highlighted keys.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Events</h3>
+    <table class="opts">
+      <thead><tr><th>Event</th><th>Arguments</th><th>When</th></tr></thead>
+      <tbody>
+        <tr><td>press</td><td>(key, control)</td><td>Mouse down on a key. <code>state</code> is 'on'.</td></tr>
+        <tr><td>change</td><td>(key, control)</td><td>Right after <code>press</code> (state 'on'), and right before <code>release</code> (state 'off').</td></tr>
+        <tr><td>release</td><td>(key, control)</td><td>Mouse up after a key press. <code>state</code> is 'off'.</td></tr>
+        <tr><td>hover</td><td>(key, control)</td><td>The mouse enters a key (state 'highlight') or leaves it (state 'off').</td></tr>
       </tbody>
     </table>
 
     <h3>Interaction</h3>
     <ul>
-      <li><strong>Hover</strong> over keys to see a subtle tint — fires <code>onChange</code> with <code>state: 'highlight'</code></li>
-      <li><strong>Mouse down</strong> on a key to press it — fires <code>onChange</code> with <code>state: 'on'</code></li>
-      <li><strong>Mouse release</strong> — fires <code>onChange</code> with <code>state: 'off'</code> and also <code>onRelease</code></li>
+      <li><strong>Hover</strong> over keys to see a subtle tint — fires <code>hover</code> with <code>state: 'highlight'</code></li>
+      <li><strong>Mouse down</strong> on a key to press it — fires <code>press</code>, then <code>change</code>, with <code>state: 'on'</code></li>
+      <li><strong>Mouse release</strong> — fires <code>change</code>, then <code>release</code>, with <code>state: 'off'</code></li>
       <li><strong>Highlighted keys</strong> show in the accent color to indicate chords or scales</li>
     </ul>
 
@@ -1194,7 +1313,7 @@ const loop = new IconButton({
   width: 340, height: 110,
   firstNote: 'C4',
   noteCount: 25,
-  onChange: (d) => console.log(d.note, 'state:', d.state)
+  onChange: (key) => console.log(key.note, 'state:', key.state)
 });</textarea>
       </div>
       <iframe class="example-frame" src="example.html?c=piano_basic&s=stainless" width="380" height="160" scrolling="no" frameborder="0" loading="lazy" title="Piano basic"></iframe>
@@ -1210,8 +1329,8 @@ const loop = new IconButton({
   firstNote: 'C3',
   noteCount: 25,
   highlightedNotes: ['C3', 'E3', 'G3'], // C major
-  onChange: (d) => console.log(d.note, d.state),
-  onRelease: (d) => console.log('Released:', d.note)
+  onChange: (key) => console.log(key.note, key.state),
+  onRelease: (key) => console.log('Released:', key.note)
 });</textarea>
       </div>
       <iframe class="example-frame" src="example.html?c=piano_chord&s=stainless" width="380" height="160" scrolling="no" frameborder="0" loading="lazy" title="Piano chord"></iframe>

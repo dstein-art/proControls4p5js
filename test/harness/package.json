@@ -1,0 +1,18 @@
+{
+  "name": "procontrols-harness",
+  "version": "1.0.0",
+  "description": "Runs the ProControls API tests and every docs example on p5 1.x and 2.x in headless Chrome.",
+  "scripts": {
+    "test": "node run-tests.js both",
+    "examples": "node run-examples.js both"
+  },
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "p5v1": "npm:p5@^1.11.11",
+    "p5v2": "npm:p5@^2.4.0",
+    "playwright-core": "^1.60.0"
+  },
+  "private": true
+}

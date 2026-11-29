@@ -668,6 +668,7 @@
       <a href="advancedHelp.html#themes">Themes &amp; Styles</a>
       <a href="advancedHelp.html#events">Events</a>
       <a href="advancedHelp.html#lfo">LFO</a>
+      <a href="upgrading.html">Upgrading to 0.9</a>
     </div>
   </div>
   <span class="sep">·</span>
@@ -805,10 +806,12 @@
         <span class="step-title">Reacting to changes with <code>onChange</code></span>
       </div>
       <p class="step-body">
-        The <code>onChange</code> callback fires every time the user clicks a slot. It receives
-        two arguments: the numeric index of the selected slot (starting at 0) and the string
-        label of that slot. The <strong>ConsolePanel</strong> in the example below shows this
-        output directly on the canvas so you can see it without opening browser DevTools.
+        The <code>onChange</code> callback fires every time a click changes the state. It
+        receives two arguments: the <code>value</code> (the label of the new state, such as
+        <code>'ON'</code>) and the <code>control</code> itself. Read <code>control.state</code>
+        for the index (starting at 0). <code>onChange</code> is a shortcut for
+        <code>sw.on('change', fn)</code>. The <strong>ConsolePanel</strong> in the example below
+        shows this output directly on the canvas so you can see it without opening browser DevTools.
       </p>
       <div class="example-row">
         <div class="live-editor">
@@ -820,19 +823,19 @@ const sw = new Switch({
   states: ['OFF', 'ON'],
   state: 0,
   label: 'POWER',
-  // index = 0 or 1, label = 'OFF' or 'ON'
-  onChange: ({index, label}) => {
-    console.log('State: ' + label + ' (index ' + index + ')');
+  // value = 'OFF' or 'ON', control.state = 0 or 1
+  onChange: (value, control) => {
+    console.log('State: ' + value + ' (index ' + control.state + ')');
   },
 });</textarea>
         </div>
         <iframe class="example-frame" src="example.html?c=panel" width="320" height="240" scrolling="no" frameborder="0" loading="lazy" title="Switch data handling"></iframe>
       </div>
       <div class="tip">
-        <strong>Tip:</strong> Read the current state at any time with <code>sw.state</code>
-        (the index) or <code>sw.states[sw.state]</code> (the label string). You can also write
-        to <code>sw.state</code> directly to change the selection programmatically — for example
-        <code>sw.state = 1</code> to turn a power switch on.
+        <strong>Tip:</strong> Read the current state at any time with <code>sw.value</code>
+        (the label string) or <code>sw.state</code> (the index). You can also write to either
+        to change the selection from code — for example <code>sw.value = 'ON'</code> or
+        <code>sw.state = 1</code> to turn a power switch on. Setting it fires no events.
       </div>
     </div>
 
@@ -851,9 +854,9 @@ const sw = new Switch({
     </div>
     <p class="ctrl-desc">
       A compact option picker that scrolls through a list of choices. Two visual styles are
-      available: <strong>rotary</strong> (default) shows a mechanical drum with serrated teeth
+      available: <strong>rotary</strong> shows a mechanical drum with serrated teeth
       on the right — drag up/down or scroll the mouse wheel to spin it.
-      <strong>Arrow</strong> style shows left/right arrow buttons with a sliding display window.
+      <strong>Arrow</strong> style (the default) shows left/right arrow buttons with a sliding display window.
     </p>
 
     <!-- Step 1 -->
@@ -863,8 +866,8 @@ const sw = new Switch({
         <span class="step-title">Your first Selector</span>
       </div>
       <p class="step-body">
-        Create a Selector with a position and an <code>options</code> array. The default style
-        is <code>'rotary'</code> — drag the drum up or down, or hover over it and scroll your
+        Create a Selector with a position and an <code>options</code> array. Here we set
+        <code>style: 'rotary'</code> — drag the drum up or down, or hover over it and scroll your
         mouse wheel to cycle through the options.
       </p>
       <div class="example-row">
@@ -872,6 +875,7 @@ const sw = new Switch({
           <div class="live-hint">editable — changes update the preview</div>
           <textarea class="live-code" spellcheck="false">const wave = new Selector({
   x: 40, y: 22,
+  style: 'rotary',
   options: ['SINE', 'SQUARE', 'SAW', 'TRI', 'NOISE'],
 });</textarea>
         </div>
@@ -896,6 +900,7 @@ const sw = new Switch({
           <div class="live-hint">editable — changes update the preview</div>
           <textarea class="live-code" spellcheck="false">const wave = new Selector({
   x: 40, y: 22,
+  style: 'rotary',
   options: ['SINE', 'SQUARE', 'SAW', 'TRI', 'NOISE'],
   state: 2,
   label: 'WAVEFORM',
@@ -914,7 +919,8 @@ const sw = new Switch({
         <span class="step-title">Arrow style</span>
       </div>
       <p class="step-body">
-        Set <code>style: 'arrow'</code> to switch to the compact arrow-button layout. Click the
+        Set <code>style: 'arrow'</code> (or leave <code>style</code> out — arrow is the default)
+        to get the compact arrow-button layout. Click the
         ◀ or ▶ buttons to step through options — the new selection slides in from the direction
         you traveled. A row of dots at the bottom of the display shows which option you are on.
         The scroll wheel also works.
@@ -943,9 +949,11 @@ const sw = new Switch({
       </div>
       <p class="step-body">
         <code>onChange</code> fires whenever the selected option changes. It receives two
-        arguments: the numeric index and the option string. <code>onRelease</code> fires once
-        when the mouse is released after a drag — useful when you only want to act on the final
-        settled value, not every intermediate step.
+        arguments: the <code>value</code> (the option string) and the <code>control</code>.
+        Read <code>control.state</code> for the index. <code>onRelease</code> fires once
+        when the mouse is released — useful when you only want to act on the final
+        settled value, not every intermediate step. These options are shortcuts for
+        <code>wave.on('change', fn)</code> and <code>wave.on('release', fn)</code>.
       </p>
       <div class="example-row">
         <div class="live-editor">
@@ -958,17 +966,18 @@ const wave = new Selector({
   state: 0,
   label: 'WAVEFORM',
   // fires on every step while dragging or scrolling:
-  onChange: ({index, label}) => console.log('Selected: ' + label),
+  onChange: (value, control) => console.log('Selected: ' + value + ' (index ' + control.state + ')'),
   // fires once when mouse is released:
-  onRelease: ({index, label}) => console.log('Set: ' + label),
+  onRelease: (value) => console.log('Set: ' + value),
 });</textarea>
         </div>
         <iframe class="example-frame" src="example.html?c=panel" width="320" height="240" scrolling="no" frameborder="0" loading="lazy" title="Selector data handling"></iframe>
       </div>
       <div class="tip">
-        <strong>Tip:</strong> Read the current selection at any time with <code>wave.state</code>
-        (index) or <code>wave.options[wave.state]</code> (string). You can write to
-        <code>wave.state</code> directly to jump to any option without firing callbacks.
+        <strong>Tip:</strong> Read the current selection at any time with <code>wave.value</code>
+        (string) or <code>wave.state</code> (index). You can write to either —
+        <code>wave.value = 'SAW'</code> or <code>wave.state = 2</code> — to jump to any option
+        without firing callbacks.
       </div>
     </div>
 
@@ -1076,10 +1085,13 @@ const wave = new Selector({
         <span class="step-title">Reacting to changes with <code>onChange</code></span>
       </div>
       <p class="step-body">
-        <code>onChange</code> fires every time a chip is toggled. It receives three arguments:
-        the full array of currently selected strings, the word that was just added (or
-        <code>null</code>), and the word that was just removed (or <code>null</code>). Exactly
-        one of the last two will be a real string on each click.
+        <code>onChange</code> fires every time a chip is toggled. It receives two arguments:
+        the <code>value</code> (the array of currently selected strings) and the
+        <code>control</code>. To see which chip changed, read <code>control.lastChange</code>:
+        it is <code>{ added, removed }</code>, where one is the word that was just turned on or
+        off and the other is <code>null</code>. <code>onChange</code> is a shortcut for
+        <code>fx.on('change', fn)</code>; TagSelector also fires <code>press</code> and
+        <code>release</code>.
       </p>
       <div class="example-row">
         <div class="live-editor">
@@ -1091,19 +1103,21 @@ const fx = new TagSelector({
   width: 260,
   words: ['REVERB', 'DELAY', 'CHORUS', 'FLANGER', 'PHASER'],
   label: 'FX CHAIN',
-  onChange: (selected, added, removed) => {
+  onChange: (value, control) => {
+    const { added, removed } = control.lastChange;
     if (added)   console.log('+ ' + added);
     if (removed) console.log('- ' + removed);
-    console.log('Active: ' + selected.join(', ') || 'none');
+    console.log('Active: ' + (value.join(', ') || 'none'));
   },
 });</textarea>
         </div>
         <iframe class="example-frame" src="example.html?c=panel" width="320" height="240" scrolling="no" frameborder="0" loading="lazy" title="TagSelector data handling"></iframe>
       </div>
       <div class="tip">
-        <strong>Tip:</strong> Read the current selection at any time with <code>fx.selected</code>
-        — it returns an array of selected strings. You can also write to it:
-        <code>fx.selected = ['REVERB']</code> replaces the selection programmatically.
+        <strong>Tip:</strong> Read the current selection at any time with <code>fx.value</code>
+        (or <code>fx.selected</code>) — it returns an array of selected strings. You can also
+        write to it: <code>fx.value = ['REVERB']</code> replaces the selection from code
+        without firing callbacks.
       </div>
     </div>
 
@@ -1210,9 +1224,11 @@ const fx = new TagSelector({
       </div>
       <p class="step-body">
         <code>onChange</code> fires on every step while dragging or scrolling. <code>onRelease</code>
-        fires once when the mouse is released. Both callbacks receive the selected index and the
-        option string. Use <code>onChange</code> for live feedback and <code>onRelease</code>
-        when you only care about the final settled value.
+        fires once when the mouse is released. Both callbacks receive the <code>value</code>
+        (the selected option string) and the <code>control</code>; read
+        <code>control.state</code> for the index. Use <code>onChange</code> for live feedback
+        and <code>onRelease</code> when you only care about the final settled value. They are
+        shortcuts for <code>mode.on('change', fn)</code> and <code>mode.on('release', fn)</code>.
       </p>
       <div class="example-row">
         <div class="live-editor">
@@ -1226,9 +1242,9 @@ const mode = new SliderSelector({
   state: 0,
   label: 'FX MODE',
   // fires on every step:
-  onChange: (i, v) => console.log('Dragging: ' + v),
+  onChange: (value) => console.log('Dragging: ' + value),
   // fires once on release:
-  onRelease: (i, v) => console.log('Set: ' + v),
+  onRelease: (value, control) => console.log('Set: ' + value + ' (index ' + control.state + ')'),
 });</textarea>
         </div>
         <iframe class="example-frame" src="example.html?c=panel" width="320" height="240" scrolling="no" frameborder="0" loading="lazy" title="SliderSelector data handling"></iframe>
@@ -1236,8 +1252,8 @@ const mode = new SliderSelector({
       <div class="tip">
         <strong>Tip:</strong> Read the current selection at any time with <code>mode.value</code>
         — it returns the selected option as a string. You can also write to it:
-        <code>mode.value = 'CHORUS'</code> jumps to that option without firing callbacks.
-        Use <code>mode.state</code> to get or set by index instead.
+        <code>mode.value = 'CHORUS'</code> (or an index, <code>mode.value = 2</code>) jumps to that
+        option without firing callbacks. <code>mode.state</code> gets or sets the index.
       </div>
     </div>
 

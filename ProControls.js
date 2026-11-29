@@ -1,6 +1,15 @@
-// ProControls.js — base class + Slider for p5.js
+// ProControls.js — GUI controls for p5.js (1.x and 2.x)
 // Copyright © David Stein 2026
-// Last updated: 2026-08-01 — commit 3a66284
+// Version 0.9.0 — last updated: 2026-11-29
+//
+// Quick reference
+//   ProControls.style = 'black';           // look (ControlStyle still works)
+//   const vol = new AnalogSlider({ label: 'Vol' });     // name: 'vol'
+//   vol.on('change', (value, control) => { … });      // also release, press …
+//   vol.value = 0.5;  vol.hide();  vol.disabled = true;  vol.destroy();
+//   panel.add(vol);  panel.vol;  panel[0];  panel.values = { vol: 1 };
+//   const ui = await loadPanel('mixer');   // interfaces/mixer.interface.json
+//   ProControls.background();  ProControls.draw();  ProControls.reset();
 
 // q5 compatibility: Define print() as a console.log wrapper
 // p5.js defines print, but q5 doesn't (and browser's native print opens dialog, not console)
@@ -14,15 +23,17 @@ const print = function(...args) {
 };
 window.print = print;
 
-// Set ControlStyle before creating controls to choose a built-in look.
-// Per-control overrides still work via opts.theme.
-//   ControlStyle = 'black';     // dark electronic (default)
-//   ControlStyle = 'stainless'; // polished chrome/steel
-//   ControlStyle = 'white';     // Swiss/Braun minimalist
-//   ControlStyle = 'brushed';   // brushed aluminum
-//   ControlStyle = 'red';       // deep red studio console
-//   ControlStyle = 'blue';      // deep navy broadcast
-//   ControlStyle = 'yellow';    // warm amber/golden
+// Set ProControls.style before creating controls to choose a built-in look.
+// Per-control overrides still work via opts.theme. ControlStyle = '…' is an
+// alias that keeps working.
+//   ProControls.style = 'black';     // dark electronic (default)
+//   ProControls.style = 'stainless'; // polished chrome/steel
+//   ProControls.style = 'white';     // Swiss/Braun minimalist
+//   ProControls.style = 'brushed';   // brushed aluminum
+//   ProControls.style = 'red';       // deep red studio console
+//   ProControls.style = 'blue';      // deep navy broadcast
+//   ProControls.style = 'dimpled';   // grey metal with a dimpled texture
+//   ProControls.style = 'yellow';    // warm amber/golden
 
 let ControlStyle = 'black';
 
@@ -295,13 +306,118 @@ function _drawStainlessOverlay(theme) {
   gc.restore();
 }
 
+// ─── Messages ────────────────────────────────────────────────────────────────
+// Every warning reads "ProControls: what went wrong. What to do." and is shown
+// once, however many frames repeat the mistake.
+
+const _pcShown = new Set();
+
+function _pcWarn(msg, key = msg) {
+  if (_pcShown.has(key)) return;
+  _pcShown.add(key);
+  console.warn('ProControls: ' + msg);
+}
+
+function _pcError(msg, key = msg, err) {
+  if (_pcShown.has(key)) return;
+  _pcShown.add(key);
+  if (err) console.error('ProControls: ' + msg, err);
+  else console.error('ProControls: ' + msg);
+}
+
+// Short name for a control in messages: "AnalogSlider 'vol'".
+function _pcWho(c) {
+  const cn = c?.constructor?.name ?? 'control';
+  return c?.name ? `${cn} '${c.name}'` : cn;
+}
+
+// Closest candidate within two edits, for "Did you mean …?" hints.
+function _pcSuggest(word, candidates) {
+  const lower = String(word).toLowerCase().replace(/^on(?=[a-z])/, '');
+  let best = null, bestD = 3;
+  for (const c of candidates) {
+    const cl = c.toLowerCase();
+    if (cl === lower) return c;
+    const d = _pcEditDistance(lower, cl);
+    if (d < bestD) { bestD = d; best = c; }
+  }
+  return best;
+}
+
+function _pcEditDistance(a, b) {
+  const row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = row[0];
+    row[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const tmp = row[j];
+      row[j] = Math.min(row[j] + 1, row[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = tmp;
+    }
+  }
+  return row[b.length];
+}
+
+// ─── Names ───────────────────────────────────────────────────────────────────
+// Default names are lowerCamel: a label "My Freq" gives myFreq, and a control
+// with no label gives analogSlider1, dial2 … The old style (MyFreq,
+// AnalogSlider1) is kept as _legacyName so lookups can still accept it.
+
+function _pcLowerFirstWord(w) {
+  const run = (w.match(/^[A-Z]+/) ?? [''])[0];
+  if (!run) return w;
+  if (run.length === w.length) return w.toLowerCase();               // VCF  → vcf
+  if (run.length === 1) return w[0].toLowerCase() + w.slice(1);       // Freq → freq
+  return run.slice(0, -1).toLowerCase() + w.slice(run.length - 1);    // VUMeter → vuMeter
+}
+
+function _pcLowerCamel(s) {
+  const words = String(s).split(/[^a-zA-Z0-9]+/).filter(Boolean);
+  return words.map((w, i) => i === 0 ? _pcLowerFirstWord(w) : w[0].toUpperCase() + w.slice(1)).join('');
+}
+
+// ─── Angles ──────────────────────────────────────────────────────────────────
+// Angles a control takes or reports in code follow p5's angleMode, read each
+// time. Saved interface files always use degrees.
+
+let _pcP5 = null;   // the running p5 instance, captured by the pre-draw hook
+
+function _pcInstance() {
+  return _pcP5 ?? (typeof p5 !== 'undefined' ? p5.instance : null) ?? null;
+}
+
+function _pcIsDegrees() {
+  const inst = _pcInstance();
+  const mode = inst?._angleMode;
+  return mode === 'degrees' || (typeof DEGREES !== 'undefined' && mode === DEGREES);
+}
+
+function _pcRadToMode(rad) { return _pcIsDegrees() ? rad * 180 / Math.PI : rad; }
+function _pcModeToRad(a)   { return _pcIsDegrees() ? a * Math.PI / 180 : a; }
+
+// ─── Step ────────────────────────────────────────────────────────────────────
+
+function _pcStepDecimals(step) {
+  const s = String(step);
+  if (s.includes('e-')) return Number(s.split('e-')[1]);
+  return s.includes('.') ? s.split('.')[1].length : 0;
+}
+
+function _pcSnap(v, step, min, max) {
+  if (!(step > 0) || typeof v !== 'number' || !isFinite(v)) return v;
+  const base = isFinite(min) ? min : 0;
+  let s = base + Math.round((v - base) / step) * step;
+  if (isFinite(min)) s = Math.max(min, s);
+  if (isFinite(max)) s = Math.min(max, s);
+  return Number(s.toFixed(_pcStepDecimals(step)));
+}
+
 // ─── Auto-wiring registry ─────────────────────────────────────────────────────
-// Controls self-register on construction. p5.registerMethod hooks dispatch
-// events to every registered control so the sketch needs no event boilerplate.
+// Controls self-register on construction. The p5 hooks dispatch events to
+// every registered control so the sketch needs no event boilerplate.
 
 const _proControlRegistry    = [];
-const _proControlNameCounters = {};   // per-class fallback counter for auto-naming
-const _drawnThisFrame  = new Set();
+const _proControlNameCounters = {};   // per-class counter for default names
 let   _proControlWired      = false;
 let   _proControlWasPressed = false;
 const _analogWheelQ     = [];
@@ -352,23 +468,53 @@ function _autoNext(w, h, panelAutoLayout, panelWidth, panelHeight) {
 }
 
 // Clear all registrations — call at the top of buildControls() when rebuilding.
+// ProControls.reset() is the same function.
 function proControlReset() {
   _proControlRegistry.length = 0;
-  _drawnThisFrame.clear();
   _proControlWasPressed = false;
   _proTouchActive = false;
+  _activeModal = null;
   Object.assign(_autoLayout, { nextX: 20, nextY: 20, rightEdge: 20 });
 }
 
-// p5.prototype.registerMethod only supports lifecycle hooks (pre/post/init/remove),
-// NOT event names. Instead we use a single 'pre' hook that fires each frame after
-// p5 has already updated mouseX, mouseY, mouseIsPressed from DOM events.
+// The frame number used to tell whether a control was already drawn this frame.
+function _pcFrame() {
+  const inst = _pcInstance();
+  if (inst && typeof inst.frameCount === 'number') return inst.frameCount;
+  return typeof frameCount === 'number' ? frameCount : 0;
+}
+
+// Draw one control the way the library does: skip it when hidden or
+// destroyed, and dim it when disabled.
+function _pcRender(c) {
+  if (c._destroyed || !c.visible) { c._drawnFrame = _pcFrame(); return; }
+  c.draw();
+}
+
+// ProControls.draw(): draw every control not yet drawn this frame. The
+// post-draw hook calls it, and GameObjects calls it between its world and the
+// sketch's drawOnTop(). Calling it twice in one frame draws nothing twice.
+function _pcDrawAll() {
+  const f = _pcFrame();
+  for (const c of [..._proControlRegistry]) {
+    if (c._drawnFrame !== f && c !== _globalStatusPanel) _pcRender(c);
+  }
+  if (_activeModal && _activeModal._drawnFrame !== f) _pcRender(_activeModal);
+  if (_globalStatusPanel && _globalStatusPanel._drawnFrame !== f) _pcRender(_globalStatusPanel);
+}
+
+// p5 lifecycle hooks only cover pre/post draw, not input events, so a single
+// pre-draw hook turns p5's mouse state into press / move / release / wheel.
 
 function _proControlPreHook() {
+  // p5 1.x calls hooks with this === window in global mode.
+  const inst = (this && this !== globalThis && typeof this === 'object' && 'frameCount' in this) ? this : p5.instance;
+  if (inst) _pcP5 = inst;
+
   // One-time canvas setup
   if (!_proControlWired) {
     _proControlWired = true;
-    const canvas = this.canvas ?? document.querySelector('canvas');
+    const canvas = inst?.canvas ?? document.querySelector('canvas');
     if (canvas) {
       canvas.style.touchAction = 'none';
       // Wheel has no p5 global for delta, so queue it via native listener
@@ -380,11 +526,11 @@ function _proControlPreHook() {
       // Native touch → sketch-coordinate tracking.
       // p5's touch→mouseX/mouseY mapping is unreliable on iOS Safari, so we
       // track touches ourselves and inject into p5 globals each frame.
-      const p5inst = this;
+      const p5inst = inst;
       const _touchPos = (touch) => {
         const rect = canvas.getBoundingClientRect();
-        const sx = (canvas.scrollWidth  || rect.width)  / (p5inst.width  || rect.width)  || 1;
-        const sy = (canvas.scrollHeight || rect.height) / (p5inst.height || rect.height) || 1;
+        const sx = (canvas.scrollWidth  || rect.width)  / (p5inst?.width  || rect.width)  || 1;
+        const sy = (canvas.scrollHeight || rect.height) / (p5inst?.height || rect.height) || 1;
         return {
           x: (touch.clientX - rect.left) / sx,
           y: (touch.clientY - rect.top)  / sy,
@@ -414,8 +560,8 @@ function _proControlPreHook() {
 
   // Inject touch state into p5 globals so all control code sees touch as mouse
   if (_proTouchActive) {
-    this.mouseX   = _proTouchX;  this.mouseY   = _proTouchY;
-    window.mouseX = _proTouchX;  window.mouseY = _proTouchY;
+    try { this.mouseX = _proTouchX; this.mouseY = _proTouchY; } catch (_) {}
+    try { window.mouseX = _proTouchX; window.mouseY = _proTouchY; } catch (_) {}
   }
 
   // Resolve auto-placement for any controls still pending, in creation order.
@@ -424,93 +570,121 @@ function _proControlPreHook() {
     if (c._autoPlacePending) c._resolveAutoPlace();
   }
 
+  const targets = _activeModal ? [_activeModal] : [..._proControlRegistry];
+
   // Dispatch hover / drag (safe to call every frame — uses current mouseX/mouseY)
-  if (_activeModal) {
-    _activeModal.mouseMoved();
-  } else {
-    for (const c of _proControlRegistry) c.mouseMoved();
-  }
+  for (const c of targets) c.mouseMoved();
 
   // Detect press / release edge transitions — union of touch and mouse state
   const down = _proTouchActive || mouseIsPressed;
   if (down && !_proControlWasPressed) {
-    if (_activeModal) {
-      _activeModal.mousePressed();
-    } else {
-      for (const c of _proControlRegistry) c.mousePressed();
-    }
+    for (const c of targets) c.mousePressed();
   } else if (!down && _proControlWasPressed) {
-    if (_activeModal) {
-      _activeModal.mouseReleased();
-    } else {
-      for (const c of _proControlRegistry) c.mouseReleased();
-    }
+    for (const c of targets) c.mouseReleased();
   }
   _proControlWasPressed = down;
 
   // Advance spring-back animations (always — so panels don't freeze mid-spring)
-  for (const c of _proControlRegistry) c._tickSpring();
+  for (const c of [..._proControlRegistry]) c._tickSpring();
 
   // Drain wheel queue
   for (const e of _analogWheelQ) {
-    if (_activeModal) {
-      _activeModal.mouseWheel(e);
-    } else {
-      for (const c of _proControlRegistry) c.mouseWheel(e);
-    }
+    for (const c of targets) c.mouseWheel(e);
   }
   _analogWheelQ.length = 0;
 }
 
-function _proControlPostHook() {
-  // Auto-draw: render every registered control that wasn't explicitly drawn
-  // this frame. Fires after the sketch's draw() so background is already set.
-  // Modal draws over everything (except StatusPanel). StatusPanel draws last.
-  for (const c of _proControlRegistry) {
-    if (!_drawnThisFrame.has(c) && c !== _globalStatusPanel) c.draw();
-  }
-  if (_activeModal) _activeModal.draw();
-  if (_globalStatusPanel && !_drawnThisFrame.has(_globalStatusPanel)) {
-    _globalStatusPanel.draw();
-  }
-  _drawnThisFrame.clear();
-}
-
-// Support both p5 v1 (registerMethod) and p5 v2 (function wrapping)
-if (typeof p5 !== 'undefined' && p5.prototype.registerMethod) {
-  // p5 v1: Use registerMethod hooks
-  p5.prototype.registerMethod('pre', _proControlPreHook);
-  p5.prototype.registerMethod('post', _proControlPostHook);
+// p5 2.x add-on API first, then p5 1.x registerMethod.
+if (typeof p5 !== 'undefined' && typeof p5.registerAddon === 'function') {
+  p5.registerAddon(function (_p5, _fn, lifecycles) {
+    lifecycles.predraw  = function () { _proControlPreHook.call(this); };
+    lifecycles.postdraw = function () { _pcDrawAll.call(this); };
+  });
+} else if (typeof p5 !== 'undefined' && p5.prototype && typeof p5.prototype.registerMethod === 'function') {
+  p5.prototype.registerMethod('pre',  _proControlPreHook);
+  p5.prototype.registerMethod('post', _pcDrawAll);
 } else {
-  // p5 v2: Defer wrapping until after p5 setup completes
-  const _wrapDrawOnce = () => {
-    if (typeof window.setup === 'function') {
-      const _originalSetup = window.setup;
-      window.setup = function() {
-        _originalSetup.call(this);
-
-        // Now wrap draw after setup has run and p5 is initialized
-        const _originalDraw = typeof window.draw === 'function' ? window.draw : () => {};
-        window.draw = function() {
-          _proControlPreHook.call(window);
-          _originalDraw.call(window);
-          _proControlPostHook.call(window);
-        };
-      };
-    }
-  };
-
-  // Wait for p5 to load, then wrap
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', _wrapDrawOnce);
-  } else {
-    setTimeout(_wrapDrawOnce, 0);
-  }
+  _pcWarn('p5.js was not found, so controls will not draw or respond. Load p5.js in a <script> tag before ProControls.js.');
 }
+
+// ─── Events ──────────────────────────────────────────────────────────────────
+// on(event, fn) / off(event, [fn]) / once(event, fn), several handlers per
+// event. Event names have no "on" and are lowerCamel. Options such as
+// { onChange: fn } are shortcuts that call on().
+
+// Events that also reach the control's panel, carrying the original
+// (value, control) so panel.on('change', fn) learns which child moved.
+const _PC_BUBBLING = new Set(['change', 'release', 'press']);
+
+// The retired property form: ctrl.onChange = fn still works, with a warning.
+const _PC_PROPERTY_EVENTS = {
+  onChange: 'change', onRelease: 'release', onPress: 'press', onClick: 'click',
+  onButton: 'button', onSubmit: 'submit', onSelect: 'select',
+  onChangeX: 'changeX', onChangeY: 'changeY', onHover: 'hover',
+};
+
+const _PC_VALUE_ARGS = ['value', 'control'];
+
+// Shared event declarations.
+const _PC_EV = {
+  change:  { label: 'While it moves', args: _PC_VALUE_ARGS, help: 'Fires every time the value changes while the person moves the control.' },
+  release: { label: 'When let go',    args: _PC_VALUE_ARGS, help: 'Fires once when the person lets go of the control.' },
+  press:   { label: 'When pressed',   args: _PC_VALUE_ARGS, help: 'Fires when the person presses the control.' },
+};
+const _PC_EV_MOVING  = { change: _PC_EV.change, release: _PC_EV.release };
+const _PC_EV_BUTTON  = {
+  press:   _PC_EV.press,
+  change:  { label: 'When the value changes', args: _PC_VALUE_ARGS, help: 'Fires with the new value when a press changes it.' },
+  release: _PC_EV.release,
+};
+
+// Shared property declarations.
+const _PC_P_RANGE = {
+  min:   { kind: 'number', label: 'Min',   def: 0 },
+  max:   { kind: 'number', label: 'Max',   def: 1 },
+  value: { kind: 'number', label: 'Value', def: 0 },
+  step:  { kind: 'number', label: 'Step',  def: 0, help: 'Snap to multiples of this; 0 means no snapping.' },
+  scale: { kind: 'select', label: 'Scale', def: 'linear', options: ['linear', 'log'], help: 'log needs min above 0.' },
+};
+const _PC_P_SPRING = {
+  springBack:     { kind: 'bool',   label: 'Spring back',     def: false },
+  springDuration: { kind: 'number', label: 'Spring seconds',  def: 1 },
+  springDefault:  { kind: 'number', label: 'Spring to',       def: null, help: 'Value it returns to; defaults to the starting value.' },
+};
+const _PC_P_READOUT = {
+  readout:     { kind: 'select', label: 'Readout',      def: 'raw', options: ['raw', 'percent', 'db'] },
+  decimals:    { kind: 'number', label: 'Decimals',     def: 2 },
+  showReadout: { kind: 'bool',   label: 'Show readout', def: true },
+};
+const _PC_P_SIZE = (w, h) => ({
+  width:  { kind: 'number', label: 'Width',  def: w },
+  height: { kind: 'number', label: 'Height', def: h },
+});
+const _PC_P_WINDOW = {
+  movable:     { kind: 'bool', label: 'Movable',     def: true },
+  resizable:   { kind: 'bool', label: 'Resizable',   def: false },
+  minimizable: { kind: 'bool', label: 'Minimizable', def: true },
+  minimized:   { kind: 'bool', label: 'Minimized',   def: false },
+};
 
 // ─── Base ────────────────────────────────────────────────────────────────────
 
 class ProControl {
+  // Events this class fires, keyed by event name. on() warns about any other name.
+  static events = _PC_EV_MOVING;
+
+  // Options this class accepts, for interface designers such as power5.cc.
+  // Kinds: number, bool, color, select (with options), text, angle.
+  // text with list: true is a list of words; text with json: true holds JSON.
+  static properties = {
+    name:     { kind: 'text',   label: 'Name',     def: '',    help: 'How code finds the control: panel.name, panel.values.name.' },
+    label:    { kind: 'text',   label: 'Label',    def: '' },
+    x:        { kind: 'number', label: 'X',        def: 20 },
+    y:        { kind: 'number', label: 'Y',        def: 20 },
+    disabled: { kind: 'bool',   label: 'Disabled', def: false },
+    visible:  { kind: 'bool',   label: 'Visible',  def: true },
+  };
+
   constructor(opts = {}) {
     // x/y: if neither is provided, auto-placement resolves lazily on first
     // access (after the subclass constructor sets the final width/height).
@@ -521,27 +695,31 @@ class ProControl {
       this._x = opts.x ?? 20; this._y = opts.y ?? 20;
       this._autoPlacePending = false;
     }
+    this._handlers     = {};
+    this._propHandlers = {};
+    this._parentPanel  = null;
     this.min      = opts.min      ?? 0;
     this.max      = opts.max      ?? 1;
-    this.value    = Math.max(this.min, Math.min(this.max, opts.value ?? this.min));
+    this.step     = opts.step     ?? 0;
+    const v0 = opts.value !== undefined ? opts.value : this.min;
+    this._value   = typeof v0 === 'number' ? Math.max(this.min, Math.min(this.max, v0)) : v0;
     this.label    = opts.label    ?? '';
 
-    // name: explicit > sanitized-label > ClassName+counter
+    // name: explicit > lowerCamel label > lowerCamel class name + counter
+    const legacyLabel = this.label.replace(/[^a-zA-Z0-9]/g, '');
     if (opts.name !== undefined) {
       this.name = opts.name;
+    } else if (legacyLabel) {
+      this.name = _pcLowerCamel(this.label);
+      this._legacyName = legacyLabel;
     } else {
-      const sanitized = this.label.replace(/[^a-zA-Z0-9]/g, '');
-      if (sanitized) {
-        this.name = sanitized;
-      } else {
-        const cn = this.constructor.name;
-        _proControlNameCounters[cn] = (_proControlNameCounters[cn] ?? 0) + 1;
-        this.name = cn + _proControlNameCounters[cn];
-      }
+      const cn = this.constructor.name;
+      _proControlNameCounters[cn] = (_proControlNameCounters[cn] ?? 0) + 1;
+      this.name = _pcLowerFirstWord(cn) + _proControlNameCounters[cn];
+      this._legacyName = cn + _proControlNameCounters[cn];
     }
     this.disabled = opts.disabled ?? false;
-    this.onChange  = opts.onChange  ?? null;
-    this.onRelease = opts.onRelease ?? null;
+    this._visible = opts.visible !== false;
     this.scale    = opts.scale    ?? 'linear'; // 'linear' | 'log' (log requires min > 0)
     const base    = ProControlThemes[ControlStyle] ?? ProControlThemes.black;
     this.theme    = Object.assign({}, base, opts.theme ?? {});
@@ -553,12 +731,169 @@ class ProControl {
     this._springActive  = false;
     this._springStartMs = 0;
     this._springFrom    = null;
-    this._springDefault  = opts.springDefault ?? this.value; // subclasses may override
+    this._springDefault  = opts.springDefault ?? this._value; // subclasses may override
     this._lastPressTime  = -9999;
 
+    this._takeHandlers(opts);
     _proControlRegistry.push(this);
   }
 
+  // { onChange: fn, onRelease: fn, … } → on('change', fn), on('release', fn) …
+  _takeHandlers(opts) {
+    for (const key of Object.keys(opts)) {
+      if (!/^on[A-Z]/.test(key) || typeof opts[key] !== 'function') continue;
+      this.on(key[2].toLowerCase() + key.slice(3), opts[key]);
+    }
+  }
+
+  _setPropHandler(event, fn) {
+    const old = this._propHandlers[event];
+    if (old) this.off(event, old);
+    this._propHandlers[event] = typeof fn === 'function' ? fn : null;
+    if (typeof fn === 'function') this.on(event, fn);
+  }
+
+  // ── value ───────────────────────────────────────────────────────────────
+  get value()  { return this._value; }
+  set value(v) { this._value = this.step > 0 ? _pcSnap(v, this.step, this.min, this.max) : v; }
+
+  // The panel (or MultiSlider / MultiDial / ModalPanel) holding this control, or null.
+  get panel() { return this._parentPanel ?? null; }
+
+  // ── visible / disabled ──────────────────────────────────────────────────
+  get visible()  { return this._visible !== false; }
+  set visible(v) {
+    this._visible = !!v;
+    if (!v) { this._hovered = false; this._active = false; }
+  }
+  show() { this.visible = true;  return this; }
+  hide() { this.visible = false; return this; }
+
+  // A control's own setting. A disabled panel makes its children act disabled
+  // without changing this, so they come back as they were.
+  get disabled()  { return !!this._disabled; }
+  set disabled(v) {
+    this._disabled = !!v;
+    if (v) { this._hovered = false; }
+  }
+
+  _ancestorDisabled() {
+    for (let p = this._parentPanel; p; p = p._parentPanel) if (p._disabled) return true;
+    return false;
+  }
+  _isDisabled() { return !!this._disabled || this._ancestorDisabled(); }
+
+  // ── events ──────────────────────────────────────────────────────────────
+  on(event, fn) {
+    if (typeof fn !== 'function') {
+      _pcWarn(`${_pcWho(this)}.on('${event}', …) needs a function as its second argument. Pass the function itself, as in on('${event}', myFunction), without ().`,
+        `on-fn:${this.constructor.name}:${event}`);
+      return this;
+    }
+    this._checkEvent(event);
+    (this._handlers[event] ??= []).push({ fn, once: false });
+    return this;
+  }
+
+  once(event, fn) {
+    if (typeof fn !== 'function') return this.on(event, fn);
+    this._checkEvent(event);
+    (this._handlers[event] ??= []).push({ fn, once: true });
+    return this;
+  }
+
+  off(event, fn) {
+    if (event === undefined) { this._handlers = {}; this._propHandlers = {}; return this; }
+    const list = this._handlers[event];
+    if (!list) return this;
+    if (fn === undefined) {
+      delete this._handlers[event];
+      delete this._propHandlers[event];
+    } else {
+      this._handlers[event] = list.filter(h => h.fn !== fn);
+      if (this._propHandlers[event] === fn) this._propHandlers[event] = null;
+    }
+    return this;
+  }
+
+  _checkEvent(event) {
+    const events = this.constructor.events ?? {};
+    if (event in events) return;
+    const cn = this.constructor.name;
+    const names = Object.keys(events);
+    const guess = _pcSuggest(event, names);
+    if (guess) {
+      _pcWarn(`${cn} has no event '${event}'. Did you mean '${guess}'?`, `event:${cn}:${event}`);
+    } else if (names.length) {
+      _pcWarn(`${cn} has no event '${event}'. Its events are ${names.map(n => `'${n}'`).join(', ')}.`, `event:${cn}:${event}`);
+    } else {
+      _pcWarn(`${cn} has no event '${event}'. ${cn} only displays, so it fires no events.`, `event:${cn}:${event}`);
+    }
+  }
+
+  // Fire an event on this control. Disabled and destroyed controls fire nothing.
+  _emit(event, ...args) {
+    if (this._destroyed || this._isDisabled()) return;
+    if (event === 'change') this._updateBoundData();
+    this._deliver(event, args);
+  }
+
+  _deliver(event, args) {
+    const list = this._handlers[event];
+    if (list && list.length) {
+      for (const h of [...list]) {
+        if (h.once) this._handlers[event] = this._handlers[event].filter(x => x !== h);
+        try {
+          h.fn.apply(this, args);
+        } catch (err) {
+          _pcError(`the '${event}' handler on ${_pcWho(this)} threw an error: ${err?.message ?? err}. Check that function; it is shown once here.`,
+            `throw:${event}:${h.fn}`, err);
+        }
+      }
+    }
+    const p = this._parentPanel;
+    if (p && _PC_BUBBLING.has(event)) p._childEvent(event, args);
+  }
+
+  // An event from a child: same arguments, so the handler sees the child.
+  _childEvent(event, args) {
+    if (this._destroyed) return;
+    if (event === 'change') this._updateBoundData();
+    this._deliver(event, args);
+  }
+
+  _fireChange()  { this._emit('change',  this.value, this); }
+  _fireRelease() { this._emit('release', this.value, this); }
+  _firePress()   { this._emit('press',   this.value, this); }
+
+  // ── lifetime ────────────────────────────────────────────────────────────
+  // destroy(): deregister the control and stop drawing it for good.
+  destroy() {
+    if (this._destroyed) return;
+    this._destroyed = true;
+    const i = _proControlRegistry.indexOf(this);
+    if (i !== -1) _proControlRegistry.splice(i, 1);
+    if (this._parentPanel && this._parentPanel._removeChild) this._parentPanel._removeChild(this);
+    if (_activeModal === this) _activeModal = null;
+    this._hovered = false;
+    this._active  = false;
+  }
+
+  // remove() with no argument is the same as destroy(). Panel.remove(child)
+  // takes a child out of a panel instead.
+  remove(child) {
+    if (child === undefined) return this.destroy();
+    _pcWarn(`${this.constructor.name}.remove(child) only works on a panel. Call child.destroy() to delete a control, or panel.remove(child) to take it out of its panel.`,
+      `remove-arg:${this.constructor.name}`);
+  }
+
+  // Deregister without destroying — used when a panel adopts a control.
+  _detach() {
+    const i = _proControlRegistry.indexOf(this);
+    if (i !== -1) _proControlRegistry.splice(i, 1);
+  }
+
+  // ── placement ───────────────────────────────────────────────────────────
   get x() { if (this._autoPlacePending) this._resolveAutoPlace(); return this._x; }
   set x(v) { this._autoPlacePending = false; this._x = v; }
   get y() { if (this._autoPlacePending) this._resolveAutoPlace(); return this._y; }
@@ -566,7 +901,7 @@ class ProControl {
 
   _resolveAutoPlace() {
     // Check if this control is being added to a panel
-    if (this._parentPanel) {
+    if (this._parentPanel && this._parentPanel._autoLayout) {
       const panelIntWidth = this._parentPanel.width - 16;   // account for padding
       const panelIntHeight = this._parentPanel.height - 20;  // account for title bar and padding
       const { x, y } = _autoNext(this.width, this.height, this._parentPanel._autoLayout, panelIntWidth, panelIntHeight);
@@ -596,20 +931,6 @@ class ProControl {
     return false;
   }
 
-  // Unregister this control so it no longer receives events.
-  remove() {
-    const i = _proControlRegistry.indexOf(this);
-    if (i !== -1) _proControlRegistry.splice(i, 1);
-  }
-
-  // Like remove() but only de-registers without any cleanup — used by Panel.add()
-  // so composite controls (MultiSlider, MultiDial) can be adopted without destroying
-  // their internal sub-children.
-  _detach() {
-    const i = _proControlRegistry.indexOf(this);
-    if (i !== -1) _proControlRegistry.splice(i, 1);
-  }
-
   // Map value (or v) to [0,1]
   _norm(v = this.value) {
     if (this.scale === 'log') {
@@ -618,13 +939,13 @@ class ProControl {
     return (v - this.min) / (this.max - this.min);
   }
 
-  // Map n in [0,1] to [min,max]
+  // Map n in [0,1] to [min,max], snapped to step when one is set
   _fromNorm(n) {
     n = constrain(n, 0, 1);
-    if (this.scale === 'log') {
-      return this.min * Math.pow(this.max / this.min, n);
-    }
-    return this.min + n * (this.max - this.min);
+    const v = this.scale === 'log'
+      ? this.min * Math.pow(this.max / this.min, n)
+      : this.min + n * (this.max - this.min);
+    return this.step > 0 ? _pcSnap(v, this.step, this.min, this.max) : v;
   }
 
   _cloneOpts() {
@@ -633,12 +954,12 @@ class ProControl {
       y:              this.y,
       min:            this.min,
       max:            this.max,
+      step:           this.step || undefined,
       value:          this.value,
       label:          this.label,
       name:           this.name,
       disabled:       this.disabled,
-      onChange:       this.onChange,
-      onRelease:      this.onRelease,
+      visible:        this.visible,
       scale:          this.scale,
       theme:          Object.assign({}, this.theme),
       springBack:     this.springBack,
@@ -647,8 +968,15 @@ class ProControl {
     };
   }
 
+  // A copy with the same options and the same event handlers.
   clone() {
-    return new this.constructor(this._cloneOpts());
+    const opts = this._cloneOpts();
+    for (const k of Object.keys(opts)) if (/^on[A-Z]/.test(k)) delete opts[k];
+    opts.disabled ??= this.disabled;
+    opts.visible  ??= this.visible;
+    const copy = new this.constructor(opts);
+    _pcCopyHandlers(this, copy);
+    return copy;
   }
 
   // ⚠️ EXPERIMENTAL: bind(dataObj, fieldName)
@@ -763,11 +1091,6 @@ class ProControl {
     this._syncingToData = false;
   }
 
-  _fireChange(data) {
-    this._updateBoundData();
-    if (this.onChange) this.onChange(data, this);
-  }
-
   _drawPanel(x, y, w, h, r = 4) {
     push();
     fill(this.theme.panel);
@@ -794,6 +1117,11 @@ class ProControl {
   // historical precision (dB 1dp, percent 1dp / 0dp for RangeSlider).
   _readoutDecimals(fallback) {
     return this._decimalsSet ? this.decimals : fallback;
+  }
+
+  // step without decimals: show as many decimals as the step has.
+  _applyStepDecimals(opts) {
+    if (this.step > 0 && opts.decimals === undefined) this.decimals = _pcStepDecimals(this.step);
   }
 
   _drawReadout(cx, y, txt) {
@@ -827,7 +1155,10 @@ class ProControl {
     pop();
   }
 
+  // Dim the control. Inside a disabled panel the panel dims everything once.
   _drawDisabled(x, y, w, h) {
+    this._overlayDrawn = true;
+    if (this._ancestorDisabled()) return;
     push();
     noStroke();
     fill(this.theme.disabledOverlay);
@@ -835,9 +1166,16 @@ class ProControl {
     pop();
   }
 
-  // Call at the top of every concrete draw() override to prevent
-  // the auto-draw post hook from rendering the control a second time.
-  _markDrawn() { _drawnThisFrame.add(this); }
+  // Area dimmed for a disabled control that has no overlay of its own.
+  _bounds() {
+    const w = this.width ?? this.size ?? 0;
+    const h = this._panelH ? this._panelH() : (this.height ?? this.size ?? 0);
+    return { x: this.x, y: this.y, w, h };
+  }
+
+  // Called at the top of every concrete draw() so the post-draw hook and
+  // ProControls.draw() don't render the control a second time this frame.
+  _markDrawn() { this._drawnFrame = _pcFrame(); }
 
   // ── Spring-back ───────────────────────────────────────────────────────────
   // Continuously animates value back to _springDefault after release.
@@ -859,7 +1197,7 @@ class ProControl {
     const t    = Math.min((millis() - this._springStartMs) / 1000 / this.springDuration, 1);
     const ease = 1 - Math.pow(1 - t, 3); // cubic ease-out
     this.value = lerp(this._springFrom, this._springDefault, ease);
-    this._fireChange(this.value);
+    this._fireChange();
     if (t >= 1) {
       this.value         = this._springDefault;
       this._springActive = false;
@@ -893,15 +1231,191 @@ class ProControl {
   mouseWheel(_e)  {}
 }
 
+function _pcCopyHandlers(from, to) {
+  for (const [event, list] of Object.entries(from._handlers)) {
+    to._handlers[event] = list.map(h => ({ ...h }));
+  }
+  Object.assign(to._propHandlers, from._propHandlers);
+}
+
+// ctrl.onChange = fn (and onRelease, onClick, …): the retired property form.
+for (const [prop, event] of Object.entries(_PC_PROPERTY_EVENTS)) {
+  Object.defineProperty(ProControl.prototype, prop, {
+    configurable: true,
+    get() { return this._propHandlers?.[event] ?? null; },
+    set(fn) {
+      _pcWarn(`setting control.${prop} = fn is being retired. Use control.on('${event}', fn) instead.`, `prop:${prop}`);
+      this._setPropHandler(event, fn);
+    },
+  });
+}
+
+// Every class gets the same gatekeeping around its own draw and input methods:
+// hidden and destroyed controls neither draw nor respond, disabled controls
+// draw dimmed and ignore the mouse, and a disabled control with no overlay of
+// its own is dimmed here.
+function _pcGuard(cls) {
+  const proto = cls.prototype;
+  const own = name => Object.prototype.hasOwnProperty.call(proto, name);
+
+  if (own('draw')) {
+    const draw = proto.draw;
+    proto.draw = function () {
+      if (this._destroyed || !this.visible) { this._drawnFrame = _pcFrame(); return; }
+      const outer = !this._inDraw;
+      // Controls draw in radians; the sketch's own angleMode is put back after.
+      const sketchMode = outer ? _pcInstance()?._angleMode : undefined;
+      if (outer) {
+        this._inDraw = true;
+        this._overlayDrawn = false;
+        if (sketchMode && sketchMode !== RADIANS) angleMode(RADIANS);
+      }
+      try {
+        return draw.apply(this, arguments);
+      } finally {
+        if (outer) {
+          this._inDraw = false;
+          if (!this._overlayDrawn && this._isDisabled() && !this._ancestorDisabled()) {
+            const b = this._bounds();
+            if (b && b.w > 0 && b.h > 0) this._drawDisabled(b.x, b.y, b.w, b.h);
+          }
+          if (sketchMode && sketchMode !== RADIANS) angleMode(sketchMode);
+        }
+      }
+    };
+  }
+  for (const name of ['mousePressed', 'mouseWheel']) {
+    if (!own(name)) continue;
+    const fn = proto[name];
+    proto[name] = function () {
+      if (this._destroyed || !this.visible || this._isDisabled()) return;
+      return fn.apply(this, arguments);
+    };
+  }
+  if (own('mouseMoved')) {
+    const fn = proto.mouseMoved;
+    proto.mouseMoved = function () {
+      if (this._destroyed || !this.visible) return;
+      if (this._isDisabled()) { this._hovered = false; return; }
+      return fn.apply(this, arguments);
+    };
+  }
+  if (own('mouseReleased')) {
+    // Still runs while disabled so a drag in progress ends; _emit stays quiet.
+    const fn = proto.mouseReleased;
+    proto.mouseReleased = function () {
+      if (this._destroyed || !this.visible) return;
+      return fn.apply(this, arguments);
+    };
+  }
+}
+
+// ─── Containers: members by name ─────────────────────────────────────────────
+// panel.add(ctrl) makes panel[ctrl.name] return it; MultiSlider and MultiDial
+// do the same for their children. A name that clashes with a member of the
+// container warns once and is not set.
+
+function _pcLinkName(container, child) {
+  const keys = container._nameKeys ??= new Map();
+  const name = child.name;
+  const cn = container.constructor.name;
+  if (typeof name === 'string' && name && !/^\d+$/.test(name)) {
+    if (keys.has(name)) {
+      if (keys.get(name) !== child) {
+        _pcWarn(`two controls in this ${cn} are named '${name}', so ${cn.toLowerCase()}.${name} only finds the first. Give each control its own name.`,
+          `dupname:${cn}:${name}`);
+      }
+    } else if (name in container) {
+      _pcWarn(`a control named '${name}' can't be reached as ${cn.toLowerCase()}.${name}, because ${cn} already has a member called '${name}'. Give the control another name, such as name: '${name}Control'.`,
+        `clash:${cn}:${name}`);
+    } else {
+      keys.set(name, child);
+      Object.defineProperty(container, name, { configurable: true, enumerable: false, get() { return child; } });
+    }
+  }
+  const legacy = child._legacyName;
+  if (legacy && legacy !== name && !/^\d+$/.test(legacy) && !keys.has(legacy) && !(legacy in container)) {
+    keys.set(legacy, child);
+    Object.defineProperty(container, legacy, {
+      configurable: true, enumerable: false,
+      get() {
+        _pcWarnLegacyName(legacy, child.name);
+        return child;
+      },
+    });
+  }
+}
+
+function _pcUnlinkName(container, child) {
+  const keys = container._nameKeys;
+  if (!keys) return;
+  for (const [k, c] of [...keys]) {
+    if (c !== child) continue;
+    keys.delete(k);
+    delete container[k];
+  }
+}
+
+function _pcWarnLegacyName(oldName, newName) {
+  _pcWarn(`'${oldName}' is the old style of name. Use '${newName}' instead; default names are now lowerCamel.`, `legacy:${oldName}`);
+}
+
+// Find a child by name, accepting the old style of name with a warning.
+function _pcFindChild(children, name) {
+  const hit = children.find(c => c.name === name);
+  if (hit) return hit;
+  const old = children.find(c => c._legacyName === name && c.name !== name);
+  if (old) _pcWarnLegacyName(name, old.name);
+  return old ?? null;
+}
+
+// container.values = { name: value }: change only the names listed, quietly.
+function _pcSetValues(container, obj) {
+  const cn = container.constructor.name;
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
+    _pcWarn(`${cn.toLowerCase()}.values needs an object of names and values, such as { freq: 440 }. Pass an object.`, `values-type:${cn}`);
+    return;
+  }
+  for (const [name, v] of Object.entries(obj)) {
+    const child = _pcFindChild(container._children, name);
+    if (!child) {
+      const names = container._children.map(c => c.name).filter(Boolean);
+      _pcWarn(`this ${cn} has no control named '${name}', so that value was skipped. Its names are ${names.map(n => `'${n}'`).join(', ') || '(none yet)'}.`,
+        `values-missing:${cn}:${name}`);
+      continue;
+    }
+    child.value = v;
+  }
+}
+
+// Controls whose value belongs in panel.values.
+function _pcHasValue(c) {
+  return c.constructor.inValues !== false;
+}
+
 // ─── Slider ──────────────────────────────────────────────────────────────────
 
 class AnalogSlider extends ProControl {
+  static events = _PC_EV_MOVING;
+  static properties = {
+    ...ProControl.properties,
+    ..._PC_P_RANGE,
+    ..._PC_P_READOUT,
+    horizontal: { kind: 'bool',   label: 'Horizontal', def: false },
+    style:      { kind: 'select', label: 'Style',      def: 'knob', options: ['knob', 'wheel', 'button'] },
+    showScale:  { kind: 'bool',   label: 'Show scale', def: true },
+    showFader:  { kind: 'bool',   label: 'Show fader', def: true },
+    ..._PC_P_SIZE(null, null),
+    ..._PC_P_SPRING,
+  };
+
   constructor(opts = {}) {
     super(opts);
     this.readout     = opts.readout     ?? 'raw';  // 'raw' | 'percent' | 'db'
     this.showReadout = opts.showReadout ?? true;   // false → hide value box, shrink panel
     this.decimals    = opts.decimals    ?? 2;
     this._decimalsSet = opts.decimals !== undefined;
+    this._applyStepDecimals(opts);
     this.horizontal  = opts.horizontal  ?? false;
     this.style       = opts.style ?? 'knob';       // 'knob' | 'wheel' | 'button'
 
@@ -1006,7 +1520,7 @@ class AnalogSlider extends ProControl {
 
     this._drawPanel(x, y, w, h);
 
-    if (this._hovered && !this.disabled) {
+    if (this._hovered && !this._isDisabled()) {
       push();
       noStroke();
       fill(this.theme.hoverGlow);
@@ -1030,7 +1544,7 @@ class AnalogSlider extends ProControl {
     this._drawLabel(cx, y + 2);
 
     if (this._active) this._drawTooltip(cx, this._capY(), this._formatReadout());
-    if (this.disabled) this._drawDisabled(x, y, w, h);
+    if (this._isDisabled()) this._drawDisabled(x, y, w, h);
   }
 
   _drawWheel() {
@@ -1040,7 +1554,7 @@ class AnalogSlider extends ProControl {
 
     this._drawPanel(x, y, w, h);
 
-    if (this._hovered && !this.disabled) {
+    if (this._hovered && !this._isDisabled()) {
       push(); noStroke();
       fill(this.theme.hoverGlow);
       rect(x, y, w, h, 4);
@@ -1113,7 +1627,7 @@ class AnalogSlider extends ProControl {
     if (this.showReadout) this._drawReadout(cx, y + h - 12, this._formatReadout());
     this._drawLabel(cx, y + 2);
     if (this._active) this._drawTooltip(cx, capY, this._formatReadout());
-    if (this.disabled) this._drawDisabled(x, y, w, h);
+    if (this._isDisabled()) this._drawDisabled(x, y, w, h);
   }
 
   _drawButtonSlider() {
@@ -1123,7 +1637,7 @@ class AnalogSlider extends ProControl {
 
     this._drawPanel(x, y, w, h);
 
-    if (this._hovered && !this.disabled) {
+    if (this._hovered && !this._isDisabled()) {
       push(); noStroke();
       fill(this.theme.hoverGlow);
       rect(x, y, w, h, 4);
@@ -1172,7 +1686,7 @@ class AnalogSlider extends ProControl {
     if (this.showReadout) this._drawReadout(cx, y + h - 12, this._formatReadout());
     this._drawLabel(cx, y + 2);
     if (this._active) this._drawTooltip(cx, capY, this._formatReadout());
-    if (this.disabled) this._drawDisabled(x, y, w, h);
+    if (this._isDisabled()) this._drawDisabled(x, y, w, h);
   }
 
   _drawHWheel() {
@@ -1181,7 +1695,7 @@ class AnalogSlider extends ProControl {
 
     this._drawPanel(x, y, w, h);
 
-    if (this._hovered && !this.disabled) {
+    if (this._hovered && !this._isDisabled()) {
       push(); noStroke();
       fill(this.theme.hoverGlow);
       rect(x, y, w, h, 4);
@@ -1259,7 +1773,7 @@ class AnalogSlider extends ProControl {
     }
     if (this.showReadout) this._drawReadout(x + w - 22, y + h - 13, this._formatReadout());
     if (this._active) this._drawTooltip(capX, y - 2, this._formatReadout());
-    if (this.disabled) this._drawDisabled(x, y, w, h);
+    if (this._isDisabled()) this._drawDisabled(x, y, w, h);
   }
 
   _drawHButtonSlider() {
@@ -1269,7 +1783,7 @@ class AnalogSlider extends ProControl {
 
     this._drawPanel(x, y, w, h);
 
-    if (this._hovered && !this.disabled) {
+    if (this._hovered && !this._isDisabled()) {
       push(); noStroke();
       fill(this.theme.hoverGlow);
       rect(x, y, w, h, 4);
@@ -1323,7 +1837,7 @@ class AnalogSlider extends ProControl {
     }
     if (this.showReadout) this._drawReadout(x + w - 22, y + h - 13, this._formatReadout());
     if (this._active) this._drawTooltip(capX, y - 2, this._formatReadout());
-    if (this.disabled) this._drawDisabled(x, y, w, h);
+    if (this._isDisabled()) this._drawDisabled(x, y, w, h);
   }
 
   _drawHorizontal() {
@@ -1334,7 +1848,7 @@ class AnalogSlider extends ProControl {
 
     this._drawPanel(x, y, w, h);
 
-    if (this._hovered && !this.disabled) {
+    if (this._hovered && !this._isDisabled()) {
       push();
       noStroke();
       fill(this.theme.hoverGlow);
@@ -1369,7 +1883,7 @@ class AnalogSlider extends ProControl {
     if (this.showReadout) this._drawReadout(x + w - 22, y + h - 13, this._formatReadout());
 
     if (this._active) this._drawTooltip(capX, y - 2, this._formatReadout());
-    if (this.disabled) this._drawDisabled(x, y, w, h);
+    if (this._isDisabled()) this._drawDisabled(x, y, w, h);
   }
 
   _drawHCap(cx, cy) {
@@ -1497,14 +2011,14 @@ class AnalogSlider extends ProControl {
   }
 
   mousePressed() {
-    if (this.disabled) return;
+    if (this._isDisabled()) return;
     const mx = this._mx(), my = this._my();
     if (this._capHit(mx, my)) {
       if (this._isDoubleClick()) {
         this._cancelSpring();
         this.value = this._springDefault;
-        this._fireChange(this.value);
-        if (this.onRelease) this.onRelease(this.value, this);
+        this._fireChange();
+        this._fireRelease();
         return;
       }
       this._cancelSpring();
@@ -1519,7 +2033,7 @@ class AnalogSlider extends ProControl {
         ? constrain((mx - this._hTrackLeft()) / this._hTrackLen(), 0, 1)
         : constrain((this._trackBottom() - my) / this._trackLen(), 0, 1);
       this.value      = this._fromNorm(norm);
-      this._fireChange(this.value);
+      this._fireChange();
       this._active    = true;
       this._dragStart = this.horizontal
         ? { mx: mouseX, value: this.value }
@@ -1531,13 +2045,13 @@ class AnalogSlider extends ProControl {
     if (this._active) {
       this._active    = false;
       this._dragStart = null;
-      if (this.onRelease) this.onRelease(this.value, this);
+      this._fireRelease();
       this._startSpring();
     }
   }
 
   mouseMoved() {
-    if (this.disabled) return;
+    if (this._isDisabled()) return;
     this._hovered = this._containsPoint(this._mx(), this._my());
 
     if (this._active && this._dragStart) {
@@ -1551,27 +2065,84 @@ class AnalogSlider extends ProControl {
       const prev      = this.value;
       this.value      = this._fromNorm(startNorm + normDelta);
       if (this.value !== prev) {
-        this._fireChange(this.value);
+        this._fireChange();
       }
     }
   }
 
   mouseWheel(e) {
-    if (this.disabled || !this._hovered) return;
+    if (this._isDisabled() || !this._hovered) return;
     const delta   = e.deltaY ?? e.delta ?? 0;
     const prev    = this.value;
     const newNorm = constrain(this._norm() - delta * 0.001, 0, 1);
-    this.value    = this._fromNorm(newNorm);
+    this.value    = this._wheelStep(prev, this._fromNorm(newNorm), -delta);
     if (this.value !== prev) {
-      this._fireChange(this.value);
+      this._fireChange();
     }
     return false; // prevent page scroll
   }
 }
 
+// RangeSlider values are { low, high }; the old { lo, hi } still works, with a warning.
+function _pcRangeValue(v) {
+  const own = k => Object.prototype.propertyIsEnumerable.call(v, k);
+  if (own('lo') || own('hi')) {
+    _pcWarn("RangeSlider values are now { low, high }, not { lo, hi }. Rename lo to low and hi to high.", 'range-lohi');
+    return { low: v.low ?? v.lo, high: v.high ?? v.hi };
+  }
+  return { low: v.low, high: v.high };
+}
+
+// { low, high } for callbacks and .value. Reading the old .lo / .hi still
+// works, with a one-time warning.
+const _PC_RANGE_OLD = {
+  lo: { get() { _pcWarn("RangeSlider values are now { low, high }, so value.lo is now value.low. Rename lo to low.", 'range-lohi-read'); return this.low; } },
+  hi: { get() { _pcWarn("RangeSlider values are now { low, high }, so value.hi is now value.high. Rename hi to high.", 'range-lohi-read'); return this.high; } },
+};
+function _pcRangeOut(low, high) {
+  return Object.defineProperties({ low, high }, _PC_RANGE_OLD);
+}
+
+// Index of v in a list for a value setter; warns once when v isn't in it.
+function _pcIndexOrWarn(ctrl, list, v, what) {
+  const i = _pcIndexIn(list, v);
+  if (i === null) {
+    _pcWarn(`${_pcWho(ctrl)} has no ${what} ${JSON.stringify(v)}, so its value was not changed. Use one of its ${what}s or an index from 0 to ${(list?.length ?? 1) - 1}.`,
+      `badvalue:${ctrl.name}:${String(v)}`);
+  }
+  return i;
+}
+
+// Index of v in a list of labels: a label, or a whole-number index. null if neither.
+function _pcIndexIn(list, v) {
+  if (v === undefined || v === null || !Array.isArray(list)) return null;
+  const i = list.indexOf(v);
+  if (i !== -1) return i;
+  if (Number.isInteger(v) && v >= 0 && v < list.length) return v;
+  return null;
+}
+
+// With step set, a small wheel movement still moves at least one step.
+ProControl.prototype._wheelStep = function (prev, next, dir) {
+  if (!(this.step > 0) || next !== prev || !dir) return next;
+  return _pcSnap(prev + Math.sign(dir) * this.step, this.step, this.min, this.max);
+};
+
 // ─── Dial ────────────────────────────────────────────────────────────────────
 
 class Dial extends ProControl {
+  static events = _PC_EV_MOVING;
+  static properties = {
+    ...ProControl.properties,
+    ..._PC_P_RANGE,
+    ..._PC_P_READOUT,
+    size:      { kind: 'number', label: 'Size',       def: 70 },
+    style:     { kind: 'select', label: 'Style',      def: 'classic', options: ['classic', 'rubber', 'grooved', 'pointer'] },
+    showScale: { kind: 'bool',   label: 'Show scale', def: false },
+    showKnob:  { kind: 'bool',   label: 'Show knob',  def: true },
+    ..._PC_P_SPRING,
+  };
+
   constructor(opts = {}) {
     super(opts);
     this.size        = opts.size        ?? 70;
@@ -1579,6 +2150,7 @@ class Dial extends ProControl {
     this.showReadout = opts.showReadout ?? true;  // false → hide value box, shrink panel
     this.decimals    = opts.decimals    ?? 2;
     this._decimalsSet = opts.decimals !== undefined;
+    this._applyStepDecimals(opts);
     this.showScale   = opts.showScale   ?? false;
     this.showKnob    = opts.showKnob    ?? true;
     this.style = opts.style ?? opts.dialStyle ?? 'classic'; // 'classic' | 'rubber' | 'grooved' | 'pointer'
@@ -1646,7 +2218,7 @@ class Dial extends ProControl {
 
     this._drawPanel(x, y, s, ph);
 
-    if (this._hovered && !this.disabled) {
+    if (this._hovered && !this._isDisabled()) {
       push();
       noStroke();
       fill(this.theme.hoverGlow);
@@ -1670,7 +2242,7 @@ class Dial extends ProControl {
     if (this.showReadout) this._drawReadout(cx, y + ph - 13, this._formatReadout());
 
     if (this._active) this._drawTooltip(cx, y + 4, this._formatReadout());
-    if (this.disabled) this._drawDisabled(x, y, s, ph);
+    if (this._isDisabled()) this._drawDisabled(x, y, s, ph);
   }
 
   _drawExtra(_cx, _cy) {}  // no-op; subclasses draw between arc track and knob
@@ -1911,13 +2483,13 @@ class Dial extends ProControl {
   }
 
   mousePressed() {
-    if (this.disabled) return;
+    if (this._isDisabled()) return;
     if (this._containsPoint(this._mx(), this._my())) {
       if (this._isDoubleClick()) {
         this._cancelSpring();
         this.value = this._springDefault;
-        this._fireChange(this.value);
-        if (this.onRelease) this.onRelease(this.value, this);
+        this._fireChange();
+        this._fireRelease();
         return;
       }
       this._cancelSpring();
@@ -1930,13 +2502,13 @@ class Dial extends ProControl {
     if (this._active) {
       this._active    = false;
       this._dragStart = null;
-      if (this.onRelease) this.onRelease(this.value, this);
+      this._fireRelease();
       this._startSpring();
     }
   }
 
   mouseMoved() {
-    if (this.disabled) return;
+    if (this._isDisabled()) return;
     this._hovered = this._containsPoint(this._mx(), this._my());
     if (this._active && this._dragStart) {
       const dy        = this._dragStart.my - mouseY;
@@ -1945,36 +2517,52 @@ class Dial extends ProControl {
       const prev      = this.value;
       this.value      = this._fromNorm(startNorm + normDelta);
       if (this.value !== prev) {
-        this._fireChange(this.value);
+        this._fireChange();
       }
     }
   }
 
   mouseWheel(e) {
-    if (this.disabled || !this._hovered) return;
+    if (this._isDisabled() || !this._hovered) return;
     const prev    = this.value;
-    const newNorm = constrain(this._norm() - e.delta * 0.001, 0, 1);
-    this.value    = this._fromNorm(newNorm);
+    const delta   = e.deltaY ?? e.delta ?? 0;
+    const newNorm = constrain(this._norm() - delta * 0.001, 0, 1);
+    this.value    = this._wheelStep(prev, this._fromNorm(newNorm), -delta);
     if (this.value !== prev) {
-      this._fireChange(this.value);
+      this._fireChange();
     }
     return false;
   }
 }
 
 // ─── Switch ───────────────────────────────────────────────────────────────────
+// A toggle or multi-position switch. value is the current state's label (set
+// it with a label or an index); state is the index. Events: press, change
+// (value, control) when the state moves, release on let go.
 
 class Switch extends ProControl {
+  static events = _PC_EV_BUTTON;
+  static properties = {
+    ...ProControl.properties,
+    states: { kind: 'text',   label: 'States', def: ['OFF', 'ON'], list: true },
+    state:  { kind: 'number', label: 'State',  def: 0, help: 'Index into states.' },
+    ..._PC_P_SIZE(48, 70),
+    ..._PC_P_SPRING,
+  };
+
   constructor(opts = {}) {
     super(opts);
     // states: array of labels, e.g. ['OFF','ON'] or ['A','B','C']
     this.states   = opts.states   ?? ['OFF', 'ON'];
-    this.state    = opts.state    ?? 0;           // index into states[]
+    this.state    = opts.state    ?? _pcIndexIn(this.states, opts.value) ?? 0;  // index into states[]
     this.width    = opts.width    ?? 48;
     this.height   = opts.height   ?? (this.states.length > 2 ? this.states.length * 26 + 20 : 70);
-    this.onChange = opts.onChange ?? null;        // called with (stateIndex, stateLabel)
     this._springDefault = opts.springDefault ?? this.state; // spring / reset target
   }
+
+  // value is the current state's label; set it with a label or an index.
+  get value()  { return this.states?.[this.state] ?? this.state; }
+  set value(v) { const i = _pcIndexOrWarn(this, this.states, v, 'state'); if (i !== null) this.state = i; }
 
   _getPrimaryProperty() { return 'state'; }
 
@@ -1999,7 +2587,7 @@ class Switch extends ProControl {
 
     this._drawPanel(x, y, w, ph);
 
-    if (this._hovered && !this.disabled) {
+    if (this._hovered && !this._isDisabled()) {
       push(); noStroke(); fill(this.theme.hoverGlow);
       rect(x, y, w, ph, 4); pop();
     }
@@ -2011,7 +2599,7 @@ class Switch extends ProControl {
     }
 
     this._drawLabel(x + w / 2, y + this.height + 2);
-    if (this.disabled) this._drawDisabled(x, y, w, ph);
+    if (this._isDisabled()) this._drawDisabled(x, y, w, ph);
   }
 
   // Two-state toggle: a rocker / illuminated button
@@ -2104,12 +2692,12 @@ class Switch extends ProControl {
   }
 
   mouseMoved() {
-    if (this.disabled) return;
+    if (this._isDisabled()) return;
     this._hovered = this._containsPoint(this._mx(), this._my());
   }
 
   mousePressed() {
-    if (this.disabled) return;
+    if (this._isDisabled()) return;
     const mx = this._mx(), my = this._my();
     const slot = this._slotAt(mx, my);
     if (slot < 0) {
@@ -2121,31 +2709,29 @@ class Switch extends ProControl {
       if (inLabel && this._isDoubleClick()) {
         this._cancelSpring();
         this.state = this._springDefault;
-        this._fireChange({index: this.state, label: this.states[this.state]});
-        if (this.onRelease) this.onRelease({index: this.state, label: this.states[this.state]}, this);
+        this._fireChange();
+        this._fireRelease();
       }
       return;
     }
-    if (this._isDoubleClick()) {
-      this._cancelSpring();
-      this.state = this._springDefault;
-      this._fireChange({index: this.state, label: this.states[this.state]});
-      if (this.onRelease) this.onRelease({index: this.state, label: this.states[this.state]}, this);
-      return;
-    }
+    const prev = this.state;
     this._cancelSpring();
-    if (this.states.length === 2) {
+    if (this._isDoubleClick()) {
+      this.state = this._springDefault;
+    } else if (this.states.length === 2) {
       this.state = this.state === 0 ? 1 : 0;
     } else {
       this.state = slot;
     }
-    this._fireChange({index: this.state, label: this.states[this.state]});
     this._active = true;
+    this._firePress();
+    if (this.state !== prev) this._fireChange();
   }
 
   mouseReleased() {
     if (this._active) {
       this._active = false;
+      this._fireRelease();
       this._startSpring();
     }
   }
@@ -2164,7 +2750,7 @@ class Switch extends ProControl {
       this.state = this._springDefault;
       this._springActive = false;
       if (this.state !== prev) {
-        this._fireChange({index: this.state, label: this.states[this.state]});
+        this._fireChange();
       }
     }
   }
@@ -2173,12 +2759,12 @@ class Switch extends ProControl {
 }
 
 // ─── Export (global scope for p5 sketches) ───────────────────────────────────
-window.ControlStyle       = ControlStyle;    // read-only reflection; set via ControlStyle = '...'
+Object.defineProperty(window, 'ControlStyle', { get: () => ControlStyle, set: v => { ControlStyle = v; }, configurable: true });
 window.ProControlThemes      = ProControlThemes;
 window.proControlBackground  = proControlBackground;
 window.proControlReset       = proControlReset;
 window.proControls         = function() { return [..._proControlRegistry]; };
-window.proControlFullReset = function() { _proControlRegistry.length = 0; _drawnThisFrame.clear(); _proControlWasPressed = false; _proTouchActive = false; _proControlWired = false; Object.assign(_autoLayout, { nextX: 20, nextY: 20, rightEdge: 20 }); for (const k in _proControlNameCounters) delete _proControlNameCounters[k]; };
+window.proControlFullReset = function() { proControlReset(); _proControlWired = false; _pcP5 = null; for (const k in _proControlNameCounters) delete _proControlNameCounters[k]; };
 window.resetAutoLayout     = function() { Object.assign(_autoLayout, { nextX: 20, nextY: 20, rightEdge: 20 }); };
 window.ProControl     = ProControl;
 window.AnalogSlider      = AnalogSlider;
@@ -2316,6 +2902,18 @@ function _dialogWrapText(str, maxW) {
 // The LED column reflects `this.value` directly; drive it from audio analysis.
 
 class VUMeter extends AnalogSlider {
+  static inValues = false;   // a display: not part of panel.values
+  static properties = {
+    ...AnalogSlider.properties,
+    readout:    { ...AnalogSlider.properties.readout, def: 'db' },
+    showScale:  { ...AnalogSlider.properties.showScale, def: false },
+    segCount:   { kind: 'number', label: 'Segments',    def: 20 },
+    colorLow:   { kind: 'color',  label: 'Low color',   def: '#00cc44' },
+    colorMid:   { kind: 'color',  label: 'Mid color',   def: '#cccc00' },
+    colorHigh:  { kind: 'color',  label: 'High color',  def: '#cc2200' },
+    meterWidth: { kind: 'number', label: 'Meter width', def: 8 },
+  };
+
   constructor(opts = {}) {
     super(Object.assign({
       readout: 'db',
@@ -2395,9 +2993,33 @@ class VUMeter extends AnalogSlider {
 
 // ─── XYPad ───────────────────────────────────────────────────────────────────
 // Extends ProControl directly — no fader involved.
-// Exposes valueX / valueY and fires onChangeX / onChangeY.
+// value is { x, y }; valueX / valueY read and write one axis. Fires change
+// with { x, y }, plus changeX / changeY with the one axis that moved.
 
 class XYPad extends ProControl {
+  static events = {
+    ..._PC_EV_MOVING,
+    changeX: { label: 'While X moves', args: _PC_VALUE_ARGS, help: 'Fires with the new x value when the x position changes.' },
+    changeY: { label: 'While Y moves', args: _PC_VALUE_ARGS, help: 'Fires with the new y value when the y position changes.' },
+  };
+  static properties = {
+    ...ProControl.properties,
+    minX:   { kind: 'number', label: 'Min X',   def: 0 },
+    maxX:   { kind: 'number', label: 'Max X',   def: 1 },
+    minY:   { kind: 'number', label: 'Min Y',   def: 0 },
+    maxY:   { kind: 'number', label: 'Max Y',   def: 1 },
+    valueX: { kind: 'number', label: 'Value X', def: 0.5 },
+    valueY: { kind: 'number', label: 'Value Y', def: 0.5 },
+    scaleX: { kind: 'select', label: 'Scale X', def: 'linear', options: ['linear', 'log'] },
+    scaleY: { kind: 'select', label: 'Scale Y', def: 'linear', options: ['linear', 'log'] },
+    crosshairColor: { kind: 'color', label: 'Crosshair color', def: null },
+    ..._PC_P_SIZE(160, 160),
+    springBack:     _PC_P_SPRING.springBack,
+    springDuration: _PC_P_SPRING.springDuration,
+    springDefaultX: { kind: 'number', label: 'Spring to X', def: null },
+    springDefaultY: { kind: 'number', label: 'Spring to Y', def: null },
+  };
+
   constructor(opts = {}) {
     super(opts);
     this.width  = opts.width  ?? 160;
@@ -2406,12 +3028,10 @@ class XYPad extends ProControl {
     this.maxX   = opts.maxX  ?? this.max;
     this.minY   = opts.minY  ?? this.min;
     this.maxY   = opts.maxY  ?? this.max;
-    this._valueX = opts.valueX ?? (this.minX + this.maxX) / 2;
-    this._valueY = opts.valueY ?? (this.minY + this.maxY) / 2;
+    this._valueX = opts.valueX ?? opts.value?.x ?? (this.minX + this.maxX) / 2;
+    this._valueY = opts.valueY ?? opts.value?.y ?? (this.minY + this.maxY) / 2;
     this.scaleX    = opts.scaleX    ?? 'linear'; // 'linear' | 'log' (log requires minX > 0)
     this.scaleY    = opts.scaleY    ?? 'linear'; // 'linear' | 'log' (log requires minY > 0)
-    this.onChangeX = opts.onChangeX ?? null;
-    this.onChangeY = opts.onChangeY ?? null;
     this.crosshairColor = opts.crosshairColor ?? this.theme.capIndicator;
     this._pad = 10;
     this._springDefaultX = opts.springDefaultX ?? (this.minX + this.maxX) / 2;
@@ -2433,12 +3053,17 @@ class XYPad extends ProControl {
       valueY:          this._valueY,
       scaleX:          this.scaleX,
       scaleY:          this.scaleY,
-      onChangeX:       this.onChangeX,
-      onChangeY:       this.onChangeY,
       crosshairColor:  this.crosshairColor,
       springDefaultX:  this._springDefaultX,
       springDefaultY:  this._springDefaultY,
     };
+  }
+
+  get value()  { return { x: this._valueX, y: this._valueY }; }
+  set value(v) {
+    if (!v || typeof v !== 'object') return;
+    if (v.x !== undefined) this._valueX = Math.min(Math.max(v.x, this.minX), this.maxX);
+    if (v.y !== undefined) this._valueY = Math.min(Math.max(v.y, this.minY), this.maxY);
   }
 
   get valueX() { return this._valueX; }
@@ -2502,7 +3127,7 @@ class XYPad extends ProControl {
       gc.restore();
     }
 
-    if (this._hovered && !this.disabled) {
+    if (this._hovered && !this._isDisabled()) {
       push();
       noStroke();
       fill(this.theme.hoverGlow);
@@ -2535,7 +3160,7 @@ class XYPad extends ProControl {
     this._drawReadout(x + w / 2, y + h - 14, rx + '  /  ' + ry);
     this._drawLabel(x + w / 2, y + 3);
 
-    if (this.disabled) this._drawDisabled(x, y, w, h);
+    if (this._isDisabled()) this._drawDisabled(x, y, w, h);
   }
 
   _containsPoint(mx, my) {
@@ -2544,16 +3169,16 @@ class XYPad extends ProControl {
   }
 
   mousePressed() {
-    if (this.disabled) return;
+    if (this._isDisabled()) return;
     if (this._containsPoint(this._mx(), this._my())) {
       if (this._isDoubleClick()) {
         this._cancelSpring();
         this._valueX = this._springDefaultX;
         this._valueY = this._springDefaultY;
-        this._fireChange({x: this._valueX, y: this._valueY});
-        if (this.onChangeX) this.onChangeX(this._valueX, this);
-        if (this.onChangeY) this.onChangeY(this._valueY, this);
-        if (this.onRelease) this.onRelease({x: this._valueX, y: this._valueY}, this);
+        this._fireChange();
+        this._emit('changeX', this._valueX, this);
+        this._emit('changeY', this._valueY, this);
+        this._fireRelease();
         return;
       }
       this._cancelSpring();
@@ -2565,7 +3190,7 @@ class XYPad extends ProControl {
   mouseReleased() {
     if (this._active) {
       this._active = false;
-      if (this.onRelease) this.onRelease({x: this.valueX, y: this.valueY}, this);
+      this._fireRelease();
       this._startSpring();
     }
   }
@@ -2584,9 +3209,9 @@ class XYPad extends ProControl {
     const ease = 1 - Math.pow(1 - t, 3);
     this._valueX = lerp(this._springFromX, this._springDefaultX, ease);
     this._valueY = lerp(this._springFromY, this._springDefaultY, ease);
-    this._fireChange({x: this._valueX, y: this._valueY});
-    if (this.onChangeX) this.onChangeX(this._valueX, this);
-    if (this.onChangeY) this.onChangeY(this._valueY, this);
+    this._fireChange();
+    this._emit('changeX', this._valueX, this);
+    this._emit('changeY', this._valueY, this);
     if (t >= 1) {
       this._valueX = this._springDefaultX;
       this._valueY = this._springDefaultY;
@@ -2595,7 +3220,7 @@ class XYPad extends ProControl {
   }
 
   mouseMoved() {
-    if (this.disabled) return;
+    if (this._isDisabled()) return;
     this._hovered = this._containsPoint(this._mx(), this._my());
     if (this._active) this._updateXY(this._mx(), this._my());
   }
@@ -2611,10 +3236,10 @@ class XYPad extends ProControl {
     this._valueY = this.scaleY === 'log'
       ? this.minY * Math.pow(this.maxY / this.minY, ny)
       : this.minY + ny * (this.maxY - this.minY);
-    if (this._valueX !== prevX && this.onChangeX) this.onChangeX(this._valueX, this);
-    if (this._valueY !== prevY && this.onChangeY) this.onChangeY(this._valueY, this);
+    if (this._valueX !== prevX) this._emit('changeX', this._valueX, this);
+    if (this._valueY !== prevY) this._emit('changeY', this._valueY, this);
     if (this._valueX !== prevX || this._valueY !== prevY) {
-      this._fireChange({x: this._valueX, y: this._valueY});
+      this._fireChange();
     }
   }
 }
@@ -2624,6 +3249,16 @@ class XYPad extends ProControl {
 // Drive it from audio analysis by setting `this.value`.
 
 class VUDial extends Dial {
+  static inValues = false;   // a display: not part of panel.values
+  static properties = {
+    ...Dial.properties,
+    readout:   { ...Dial.properties.readout, def: 'db' },
+    segCount:  { kind: 'number', label: 'Segments',   def: 24 },
+    colorLow:  { kind: 'color',  label: 'Low color',  def: '#00cc44' },
+    colorMid:  { kind: 'color',  label: 'Mid color',  def: '#cccc00' },
+    colorHigh: { kind: 'color',  label: 'High color', def: '#cc2200' },
+  };
+
   constructor(opts = {}) {
     super(Object.assign({
       readout: 'db',
@@ -2732,6 +3367,22 @@ const _LED_SEGS = {
 };
 
 class LEDMeter extends ProControl {
+  static inValues = false;   // a display: not part of panel.values
+  static events = {};
+  static properties = {
+    ...ProControl.properties,
+    min:      _PC_P_RANGE.min,
+    max:      _PC_P_RANGE.max,
+    value:    _PC_P_RANGE.value,
+    digits:   { kind: 'number', label: 'Digits',    def: 5 },
+    decimals: { kind: 'number', label: 'Decimals',  def: 2 },
+    readout:  _PC_P_READOUT.readout,
+    digitW:   { kind: 'number', label: 'Digit width',  def: 14 },
+    digitH:   { kind: 'number', label: 'Digit height', def: 26 },
+    digitGap: { kind: 'number', label: 'Digit gap',    def: 4 },
+    ledColor: { kind: 'color',  label: 'LED color',    def: null },
+  };
+
   constructor(opts = {}) {
     super(opts);
     this.digits    = opts.digits    ?? 5;
@@ -2813,7 +3464,7 @@ class LEDMeter extends ProControl {
     pop();
 
     if (this.label) this._drawLabel(x + pw / 2, y + ph - 13);
-    if (this.disabled) this._drawDisabled(x, y, pw, ph);
+    if (this._isDisabled()) this._drawDisabled(x, y, pw, ph);
   }
 
   _dimColor(hexStr) {
@@ -2895,6 +3546,18 @@ class LEDMeter extends ProControl {
 // Set any property at any time; the graph redraws each frame automatically.
 
 class ADSRDisplay extends ProControl {
+  static inValues = false;   // a display: not part of panel.values
+  static events = {};
+  static properties = {
+    ...ProControl.properties,
+    attack:        { kind: 'number', label: 'Attack (s)',  def: 0.1 },
+    decay:         { kind: 'number', label: 'Decay (s)',   def: 0.2 },
+    sustain:       { kind: 'number', label: 'Sustain',     def: 0.7 },
+    release:       { kind: 'number', label: 'Release (s)', def: 0.3 },
+    ..._PC_P_SIZE(220, 120),
+    envelopeColor: { kind: 'color',  label: 'Envelope color', def: null },
+  };
+
   constructor(opts = {}) {
     super(opts);
     this.attack        = opts.attack        ?? 0.1;
@@ -3012,7 +3675,7 @@ class ADSRDisplay extends ProControl {
     pop();
 
     if (this.label) this._drawLabel(x + pw / 2, y + ph - labelH + 1);
-    if (this.disabled) this._drawDisabled(x, y, pw, ph);
+    if (this._isDisabled()) this._drawDisabled(x, y, pw, ph);
   }
 }
 
@@ -3020,7 +3683,7 @@ class ADSRDisplay extends ProControl {
 // Low-frequency oscillator. A visual modulation source: it draws a live scope
 // of its waveform with a playhead riding the current phase, and each frame it
 // advances that phase from millis() (time-based, so it stays phase-accurate even
-// when the frame rate dips), updates this.value (−depth…+depth), fires onChange,
+// when the frame rate dips), updates this.value (−depth…+depth), fires change,
 // and drives any modulate() targets.
 //
 // The on-screen scope refreshes at frame rate (~60fps) — that's just the picture.
@@ -3034,6 +3697,20 @@ class ADSRDisplay extends ProControl {
 //
 // waveform: 'sine' | 'triangle' | 'saw' | 'square'
 class LFO extends ProControl {
+  static events = {
+    change: { label: 'Every frame', args: _PC_VALUE_ARGS, help: 'Fires every frame while running, with the output from -depth to +depth.' },
+  };
+  static properties = {
+    ...ProControl.properties,
+    rate:      { kind: 'number', label: 'Rate (Hz)', def: 1 },
+    depth:     { kind: 'number', label: 'Depth',     def: 1 },
+    waveform:  { kind: 'select', label: 'Waveform',  def: 'sine', options: ['sine', 'triangle', 'saw', 'square'] },
+    running:   { kind: 'bool',   label: 'Running',   def: true },
+    phase:     { kind: 'number', label: 'Phase',     def: 0, help: 'Starting point in the cycle, 0 to 1.' },
+    ..._PC_P_SIZE(220, 120),
+    waveColor: { kind: 'color',  label: 'Wave color', def: null },
+  };
+
   constructor(opts = {}) {
     super(Object.assign({ min: -1, max: 1, value: 0 }, opts));
     this.rate      = opts.rate      ?? 1;        // Hz
@@ -3119,7 +3796,7 @@ class LFO extends ProControl {
     const ctx = (typeof getAudioContext === 'function')
       ? getAudioContext()
       : (audioParam.context || (typeof p5 !== 'undefined' && p5.prototype.getAudioContext && p5.prototype.getAudioContext()));
-    if (!ctx) { console.warn('LFO.connectAudio: no AudioContext available'); return this; }
+    if (!ctx) { _pcWarn("LFO.connectAudio found no AudioContext, so nothing is connected. Load p5.sound, or pass an AudioParam from your own AudioContext.", 'lfo-noctx'); return this; }
     const scale  = opts.depth  ?? 1;
     const center = opts.center;
     const osc  = ctx.createOscillator();
@@ -3149,12 +3826,12 @@ class LFO extends ProControl {
     const now = millis();
     const dt  = (now - this._lastMs) / 1000;
     this._lastMs = now;
-    if (!this.running || this.disabled) return;
+    if (!this.running || this._isDisabled()) return;
 
     this._phase = (this._phase + this.rate * dt) % 1;
     const out   = this._wave(this._phase) * this.depth;   // −depth..+depth
     this.value  = out;
-    this._fireChange(out);
+    this._fireChange();
 
     for (const t of this._targets) {
       const n = (out + 1) / 2;                             // −1..1 → 0..1
@@ -3235,7 +3912,7 @@ class LFO extends ProControl {
     pop();
 
     if (this.label) this._drawLabel(x + pw / 2, y + ph - labelH + 1);
-    if (this.disabled) this._drawDisabled(x, y, pw, ph);
+    if (this._isDisabled()) this._drawDisabled(x, y, pw, ph);
   }
 }
 
@@ -3244,12 +3921,24 @@ class LFO extends ProControl {
 // scroll wheel) to cycle through options. A gear wheel on the right rotates
 // as you scroll. Only the selected option is fully visible at rest; adjacent
 // options peek in at the drum edges during a drag.
+// value is the selected option (set it with the option or its index); state is
+// its index. Events: change (value, control) while it moves, release on let go.
 
 class Selector extends ProControl {
+  static events = _PC_EV_MOVING;
+  static properties = {
+    ...ProControl.properties,
+    options: { kind: 'text',   label: 'Options', def: ['A', 'B', 'C'], list: true },
+    state:   { kind: 'number', label: 'State',   def: 0, help: 'Index into options.' },
+    style:   { kind: 'select', label: 'Style',   def: 'arrow', options: ['arrow', 'rotary'] },
+    ..._PC_P_SIZE(140, 40),
+    ..._PC_P_SPRING,
+  };
+
   constructor(opts = {}) {
     super(opts);
     this.options       = opts.options       ?? ['A', 'B', 'C'];
-    this.state         = opts.state         ?? 0;
+    this.state         = opts.state         ?? _pcIndexIn(this.options, opts.value) ?? 0;
     this.style = opts.style ?? opts.selectorStyle ?? 'arrow'; // 'arrow' | 'rotary'
     this.width         = opts.width         ?? 140;
     this.height        = opts.height        ?? 40;
@@ -3269,6 +3958,10 @@ class Selector extends ProControl {
 
     this._springDefault = opts.springDefault ?? this.state;
   }
+
+  // value is the selected option; set it with an option or an index.
+  get value()  { return this.options?.[this.state] ?? this.state; }
+  set value(v) { const i = _pcIndexOrWarn(this, this.options, v, 'option'); if (i !== null) this.state = i; }
 
   _getPrimaryProperty() { return 'state'; }
 
@@ -3319,7 +4012,7 @@ class Selector extends ProControl {
 
     this._drawPanel(x, y, this.width, panelH);
 
-    if (this._hovered && !this.disabled) {
+    if (this._hovered && !this._isDisabled()) {
       push(); noStroke(); fill(this.theme.hoverGlow);
       rect(x, y, this.width, panelH, 4); pop();
     }
@@ -3328,7 +4021,7 @@ class Selector extends ProControl {
     this._drawTeeth(tx, y + 2, tw, this.height - 4);
 
     if (this.label) this._drawLabel(x + this.width / 2, y + panelH - 14);
-    if (this.disabled) this._drawDisabled(x, y, this.width, panelH);
+    if (this._isDisabled()) this._drawDisabled(x, y, this.width, panelH);
   }
 
   _drawArrow() {
@@ -3359,8 +4052,8 @@ class Selector extends ProControl {
     pop();
 
     // Arrow zone hover glow
-    const lHit = this._arrowHover === 'left'  && !this.disabled;
-    const rHit = this._arrowHover === 'right' && !this.disabled;
+    const lHit = this._arrowHover === 'left'  && !this._isDisabled();
+    const rHit = this._arrowHover === 'right' && !this._isDisabled();
     if (lHit) {
       push(); noStroke(); fill(this.theme.hoverGlow);
       rect(x, y, aw, this.height, 4); pop();
@@ -3441,7 +4134,7 @@ class Selector extends ProControl {
     pop();
 
     if (this.label) this._drawLabel(x + this.width / 2, y + ph - 14);
-    if (this.disabled) this._drawDisabled(x, y, this.width, ph);
+    if (this._isDisabled()) this._drawDisabled(x, y, this.width, ph);
   }
 
   _drawDrum(dx, dy, dw, dh) {
@@ -3614,12 +4307,12 @@ class Selector extends ProControl {
     this._prevState   = null;
     this._dragY       = null;
     this._active      = false;
-    this._fireChange({index: this.state, label: this.options[this.state]});
-    if (this.onRelease) this.onRelease({index: this.state, label: this.options[this.state]}, this);
+    this._fireChange();
+    this._fireRelease();
   }
 
   mousePressed() {
-    if (this.disabled) return;
+    if (this._isDisabled()) return;
     const mx = this._mx(), my = this._my();
     const inBody  = mx >= this.x && mx <= this.x + this.width &&
                     my >= this.y && my <= this.y + this.height;
@@ -3654,7 +4347,7 @@ class Selector extends ProControl {
       this._slideDir    = dir;
       this._slideOffset = -dir * dispW;
       this._active      = true;
-      this._fireChange({index: this.state, label: this.options[this.state]});
+      this._fireChange();
     } else {
       if (this._inTeeth(mx, my)) {
         // Gear wheel: normal drag interaction only — rapid double-clicks intentional
@@ -3685,7 +4378,7 @@ class Selector extends ProControl {
     if (!this._active) return;
     if (this.style === 'arrow') {
       this._active = false;
-      if (this.onRelease) this.onRelease({index: this.state, label: this.options[this.state]}, this);
+      this._fireRelease();
       this._startSpring();
     } else {
       if (this._dragY !== null) {
@@ -3706,13 +4399,13 @@ class Selector extends ProControl {
 
         if (newState !== this.state) {
           this.state = newState;
-          this._fireChange({index: this.state, label: this.options[this.state]});
+          this._fireChange();
         }
       }
       this._active     = false;
       this._dragY      = null;
       this._teethPress = false;
-      if (this.onRelease) this.onRelease({index: this.state, label: this.options[this.state]}, this);
+      this._fireRelease();
       this._startSpring();
     }
   }
@@ -3731,13 +4424,13 @@ class Selector extends ProControl {
       this.state = this._springDefault;
       this._springActive = false;
       if (this.state !== prev) {
-        this._fireChange({index: this.state, label: this.options[this.state]});
+        this._fireChange();
       }
     }
   }
 
   mouseMoved() {
-    if (this.disabled) return;
+    if (this._isDisabled()) return;
     this._hovered = this._containsPoint(this._mx(), this._my());
     if (this.style === 'arrow') {
       this._arrowHover = this._arrowZone(this._mx(), this._my());
@@ -3756,14 +4449,14 @@ class Selector extends ProControl {
     const newState = ((this._stateAtDrag + steps) % n + n) % n;
     if (newState !== this.state) {
       this.state = newState;
-      this._fireChange({index: this.state, label: this.options[this.state]});
+      this._fireChange();
     }
 
     this._gearAngle = this._angleAtDrag + (dy / pxPerStep) * ((Math.PI * 2) / teeth);
   }
 
   mouseWheel(e) {
-    if (this.disabled || !this._hovered) return;
+    if (this._isDisabled() || !this._hovered) return;
     const dir = e.delta > 0 ? -1 : 1;
     const n   = this.options.length;
     const prev = this.state;
@@ -3776,7 +4469,7 @@ class Selector extends ProControl {
     } else {
       this._gearAngle += dir * ((Math.PI * 2) / 14);
     }
-    this._fireChange({index: this.state, label: this.options[this.state]});
+    this._fireChange();
   }
 }
 
@@ -3789,7 +4482,9 @@ window.LFO            = LFO;
 window.Selector       = Selector;
 
 // ─── MultiSlider ──────────────────────────────────────────────────────────────
-// A row of AnalogSliders sharing a single onChange / onRelease callback.
+// A row of AnalogSliders that behaves like a small panel: multi.kick is the
+// slider named kick, multi.values reads and writes them all, and
+// multi.on('change', (value, slider) => …) hears every slider.
 //
 // `sliders` is an object whose keys are slider names and values are defaults:
 //   sliders: { kick: 0.9, snare: 0.7, bass: 0.8 }
@@ -3797,15 +4492,30 @@ window.Selector       = Selector;
 // For per-slider option overrides, pass an object instead of a number:
 //   sliders: { kick: 0.9, bass: { value: 0.5, min: -20, max: 20, readout: 'db' } }
 //
-// Both callbacks receive the same shape as `sliders` with current values:
-//   onChange: v => console.log(v)  // { kick: 0.9, snare: 0.7, bass: 0.8 }
+// Handlers get the slider that moved, and its value:
+//   onChange: (value, slider) => console.log(slider.name, value)  // 'kick' 0.9
 
 class MultiSlider extends ProControl {
-  constructor(opts = {}) {
-    super({ x: opts.x, y: opts.y, label: opts.label ?? '', theme: opts.theme });
+  static events = _PC_EV_MOVING;
+  static properties = {
+    ...ProControl.properties,
+    sliders:    { kind: 'text', label: 'Sliders', def: { 1: 0.5, 2: 0.5, 3: 0.5 }, json: true, help: 'Slider names and starting values, e.g. { "kick": 0.9 }.' },
+    horizontal: { kind: 'bool', label: 'Horizontal', def: false },
+    gap:        { kind: 'number', label: 'Gap', def: 4 },
+    ..._PC_P_RANGE,
+    ..._PC_P_READOUT,
+    style:      AnalogSlider.properties.style,
+    showScale:  AnalogSlider.properties.showScale,
+    ..._PC_P_SIZE(null, null),
+    springBack:     _PC_P_SPRING.springBack,
+    springDuration: _PC_P_SPRING.springDuration,
+  };
 
-    this.onChange   = opts.onChange  ?? null;
-    this.onRelease  = opts.onRelease ?? null;
+  constructor(opts = {}) {
+    super({ x: opts.x, y: opts.y, label: opts.label ?? '', theme: opts.theme, name: opts.name,
+            disabled: opts.disabled, visible: opts.visible });
+    this._takeHandlers(opts);
+
     this.horizontal = opts.horizontal ?? false;
 
     const sliders = opts.sliders ?? { '1': 0.5, '2': 0.5, '3': 0.5 };
@@ -3828,6 +4538,7 @@ class MultiSlider extends ProControl {
       readout:        opts.readout        ?? 'raw',
       decimals:       opts.decimals,   // undefined → per-format default precision
       scale:          opts.scale          ?? 'linear',
+      step:           opts.step,
       showScale:      opts.showScale      ?? !this.horizontal,
       springBack:     opts.springBack     ?? false,
       springDuration: opts.springDuration ?? 1.0,
@@ -3850,11 +4561,11 @@ class MultiSlider extends ProControl {
         y:         this.horizontal ? curY : 0,
         value:     val,
         label:     name,
-        onChange: () => { this._fireChange(this._values()); },
-        onRelease: () => { if (this.onRelease) this.onRelease(this._values(), this); },
       });
       s._detach(); // managed by MultiSlider, not the global registry
+      s._parentPanel = this;
       this._children.push(s);
+      _pcLinkName(this, s);
       if (this.horizontal) {
         curY += s.height + gap;
       } else {
@@ -3938,8 +4649,8 @@ class MultiSlider extends ProControl {
       name:       this.name,
       theme:      Object.assign({}, this.theme),
       horizontal: this.horizontal,
-      onChange:   this.onChange,
-      onRelease:  this.onRelease,
+      disabled:   this.disabled,
+      visible:    this.visible,
       gap:        gap,
       sliders:    slidersMap,
     };
@@ -3963,23 +4674,17 @@ class MultiSlider extends ProControl {
   }
 
   get values() { return this._values(); }
+  set values(obj) { _pcSetValues(this, obj); }
 
-  set values(obj) {
-    for (const [n, val] of Object.entries(obj)) {
-      const child = this._children.find(c => c.name === n);
-      if (child) child.value = val;
-    }
-  }
+  // value is the same as values: { name: value } for every slider.
+  get value()  { return this._values(); }
+  set value(v) { if (v && typeof v === 'object') _pcSetValues(this, v); }
 
   slider(name) {
-    return this._children.find(c => c.name === name) ?? null;
+    return _pcFindChild(this._children, name);
   }
 
-  set disabled(v) {
-    this._disabled = v;
-    for (const s of (this._children ?? [])) s.disabled = v;
-  }
-  get disabled() { return this._disabled ?? false; }
+  _bounds() { return this._bb(); }
 
   // ── Rendering ─────────────────────────────────────────────────────────────
 
@@ -4006,16 +4711,18 @@ class MultiSlider extends ProControl {
     for (const s of this._children) s.draw();
   }
 
-  remove() {
-    super.remove();
-    this._children = [];
+  destroy() {
+    super.destroy();
+    for (const s of this._children) s._destroyed = true;
   }
 }
 
 window.MultiSlider = MultiSlider;
 
 // ─── MultiDial ────────────────────────────────────────────────────────────────
-// A row of Dials sharing a single onChange / onRelease callback.
+// A row of Dials that behaves like a small panel: multi.freq is the dial
+// named freq, multi.values reads and writes them all, and
+// multi.on('change', (value, dial) => …) hears every dial.
 //
 // `dials` is an object whose keys are dial names and values are defaults:
 //   dials: { freq: 440, q: 0.7, gain: 0 }
@@ -4023,14 +4730,31 @@ window.MultiSlider = MultiSlider;
 // For per-dial option overrides, pass an object instead of a number:
 //   dials: { freq: { value: 440, min: 20, max: 20000 }, gain: 0 }
 //
-// Both callbacks receive a name→value object: { freq: 440, q: 0.7, gain: 0 }
+// Handlers get the dial that moved, and its value:
+//   onChange: (value, dial) => console.log(dial.name, value)  // 'freq' 440
 
 class MultiDial extends ProControl {
-  constructor(opts = {}) {
-    super({ x: opts.x, y: opts.y, label: opts.label ?? '', theme: opts.theme });
+  static events = _PC_EV_MOVING;
+  static properties = {
+    ...ProControl.properties,
+    dials:      { kind: 'text', label: 'Dials', def: { 1: 0.5, 2: 0.5, 3: 0.5 }, json: true, help: 'Dial names and starting values, e.g. { "freq": 440 }.' },
+    horizontal: { kind: 'bool', label: 'Horizontal', def: true },
+    gap:        { kind: 'number', label: 'Gap', def: 4 },
+    ..._PC_P_RANGE,
+    ..._PC_P_READOUT,
+    size:       Dial.properties.size,
+    style:      Dial.properties.style,
+    showScale:  Dial.properties.showScale,
+    showKnob:   Dial.properties.showKnob,
+    springBack:     _PC_P_SPRING.springBack,
+    springDuration: _PC_P_SPRING.springDuration,
+  };
 
-    this.onChange   = opts.onChange   ?? null;
-    this.onRelease  = opts.onRelease  ?? null;
+  constructor(opts = {}) {
+    super({ x: opts.x, y: opts.y, label: opts.label ?? '', theme: opts.theme, name: opts.name,
+            disabled: opts.disabled, visible: opts.visible });
+    this._takeHandlers(opts);
+
     this.horizontal = opts.horizontal ?? true; // true = row, false = column
 
     const dials = opts.dials ?? { '1': 0.5, '2': 0.5, '3': 0.5 };
@@ -4048,6 +4772,7 @@ class MultiDial extends ProControl {
       showReadout:    opts.showReadout    ?? true,
       decimals:       opts.decimals,   // undefined → per-format default precision
       scale:          opts.scale          ?? 'linear',
+      step:           opts.step,
       showScale:      opts.showScale      ?? false,
       showKnob:       opts.showKnob       ?? true,
       style:          opts.style ?? opts.dialStyle ?? 'classic',
@@ -4071,11 +4796,11 @@ class MultiDial extends ProControl {
         y:         this.horizontal ? 0    : curY,
         value:     val,
         label:     name,
-        onChange: () => { this._fireChange(this._values()); },
-        onRelease: () => { if (this.onRelease) this.onRelease(this._values(), this); },
       });
       d._detach(); // managed by MultiDial, not the global registry
+      d._parentPanel = this;
       this._children.push(d);
+      _pcLinkName(this, d);
       if (this.horizontal) {
         curX += d.size + gap;
       } else {
@@ -4156,8 +4881,8 @@ class MultiDial extends ProControl {
       name:       this.name,
       theme:      Object.assign({}, this.theme),
       horizontal: this.horizontal,
-      onChange:   this.onChange,
-      onRelease:  this.onRelease,
+      disabled:   this.disabled,
+      visible:    this.visible,
       gap:        gap,
       dials:      dialsMap,
     };
@@ -4181,23 +4906,17 @@ class MultiDial extends ProControl {
   }
 
   get values() { return this._values(); }
+  set values(obj) { _pcSetValues(this, obj); }
 
-  set values(obj) {
-    for (const [n, val] of Object.entries(obj)) {
-      const child = this._children.find(c => c.name === n);
-      if (child) child.value = val;
-    }
-  }
+  // value is the same as values: { name: value } for every dial.
+  get value()  { return this._values(); }
+  set value(v) { if (v && typeof v === 'object') _pcSetValues(this, v); }
 
   dial(name) {
-    return this._children.find(c => c.name === name) ?? null;
+    return _pcFindChild(this._children, name);
   }
 
-  set disabled(v) {
-    this._disabled = v;
-    for (const d of (this._children ?? [])) d.disabled = v;
-  }
-  get disabled() { return this._disabled ?? false; }
+  _bounds() { return this._bb(); }
 
   // ── Rendering ─────────────────────────────────────────────────────────────
 
@@ -4224,9 +4943,9 @@ class MultiDial extends ProControl {
     for (const d of this._children) d.draw();
   }
 
-  remove() {
-    super.remove();
-    this._children = [];
+  destroy() {
+    super.destroy();
+    for (const d of this._children) d._destroyed = true;
   }
 }
 
@@ -4239,19 +4958,38 @@ window.MultiDial = MultiDial;
 //               double-click snaps to 0 or 1
 //   'radio'   — exactly one cell is on at a time; clicking a cell selects it
 //               and deselects all others; clicking the active cell deselects it
+//   'button'  — momentary: a cell is lit only while held (press / release)
+//   'colorselect' — clicking a cell steps it through the options colors
 //
 // Options:
 //   rows, cols        grid dimensions
-//   mode              'toggle' (default) | 'percent' | 'radio'
+//   mode              'toggle' (default) | 'percent' | 'radio' | 'button' | 'colorselect'
 //   cellSize          pixel size of each cell (default 20)
 //   cellGap           gap between cells (default 2)
 //   hGroup / vGroup   draw a bevel separator every N cols/rows (0 = none)
 //   groupGap          extra px at each group boundary (default 4)
 //   values            initial [[row][col]] 2-D array
 //   rate              percent change per frame while held (default 0.02)
-//   onChange(values)  fires on any cell change
+//   Events: press when a cell is pressed, change (value, control) when cell
+//   values change, release on let go. lastCell is { r, c, value, state }.
 
 class GridPad extends ProControl {
+  static events = _PC_EV_BUTTON;
+  static properties = {
+    ...ProControl.properties,
+    rows:     { kind: 'number', label: 'Rows',      def: 4 },
+    cols:     { kind: 'number', label: 'Columns',   def: 4 },
+    mode:     { kind: 'select', label: 'Mode',      def: 'toggle', options: ['toggle', 'radio', 'button', 'percent', 'colorselect'] },
+    cellSize: { kind: 'number', label: 'Cell size', def: 20 },
+    cellGap:  { kind: 'number', label: 'Cell gap',  def: 2 },
+    hGroup:   { kind: 'number', label: 'Group every N columns', def: 0 },
+    vGroup:   { kind: 'number', label: 'Group every N rows',    def: 0 },
+    groupGap: { kind: 'number', label: 'Group gap', def: 4 },
+    rate:     { kind: 'number', label: 'Fill rate', def: 0.02, help: 'percent mode: how fast a held cell fills, per frame.' },
+    options:  { kind: 'text',   label: 'Colors',    def: [], json: true, help: 'colorselect mode: colors, or { color, value } objects.' },
+    values:   { kind: 'text',   label: 'Values',    def: null, json: true, help: 'Starting grid, rows of numbers.' },
+  };
+
   constructor(opts = {}) {
     super(opts);
     this.rows     = opts.rows     ?? 4;
@@ -4291,7 +5029,7 @@ class GridPad extends ProControl {
     this._dir         = 1;
     this._lastCell    = null;
     this._pressedCell = null;  // button mode only
-    this.lastCell     = null;  // public: { r, c } of the most recently pressed or released cell
+    this.lastCell     = null;  // public: { r, c, value, state } of the most recently pressed or released cell
 
     this._highlights = Array.from({ length: this.rows }, () => Array(this.cols).fill(false));
 
@@ -4321,7 +5059,6 @@ class GridPad extends ProControl {
       rate:     this._rate,
       options:  this._options.map(o => ({...o})),
       values:   this._vals.map(row => [...row]),
-      onChange: this.onChange,
     };
   }
 
@@ -4372,6 +5109,25 @@ class GridPad extends ProControl {
     }
     return this._vals.map(row => [...row]);
   }
+  set values(grid) {
+    if (!Array.isArray(grid)) return;
+    for (let r = 0; r < this.rows; r++) {
+      for (let c = 0; c < this.cols; c++) {
+        const v = grid[r]?.[c];
+        if (v === undefined) continue;
+        if (this.mode === 'colorselect' && typeof v !== 'number') {
+          const i = this._options.findIndex(o => o.value === v || o.color === v);
+          if (i >= 0) this._vals[r][c] = i;
+        } else {
+          this.setValue(r, c, v);
+        }
+      }
+    }
+  }
+
+  // value is the whole grid, the same as values.
+  get value()  { return this._vals ? this.values : null; }
+  set value(v) { this.values = v; }
 
   getValue(r, c) {
     if (this.mode === 'colorselect') return this._options[this._vals[r]?.[c]]?.value ?? null;
@@ -4417,7 +5173,7 @@ class GridPad extends ProControl {
     const h = this._totalH();
     this._drawPanel(this.x, this.y, w, h);
 
-    if (this._hovered && !this.disabled) {
+    if (this._hovered && !this._isDisabled()) {
       push(); noStroke(); fill(this.theme.hoverGlow);
       rect(this.x, this.y, w, h, 4); pop();
     }
@@ -4495,7 +5251,7 @@ class GridPad extends ProControl {
     this._drawGroupLines();
 
     if (this.label) this._drawLabel(this.x + w / 2, this.y + h - 13);
-    if (this.disabled) this._drawDisabled(this.x, this.y, w, h);
+    if (this._isDisabled()) this._drawDisabled(this.x, this.y, w, h);
   }
 
   _drawGroupLines() {
@@ -4527,35 +5283,43 @@ class GridPad extends ProControl {
     pop();
   }
 
-  _cellPayload(r, c, state) {
-    return {
+  // lastCell: the cell most recently pressed or released, with its value and
+  // state ('change', 'on', 'off' or 'reset').
+  _setLastCell(r, c, state) {
+    this.lastCell = {
       r, c,
-      value:  (r !== null && c !== null) ? this._vals[r][c] : null,
-      values: this.values,
-      state
+      value: (r !== null && c !== null) ? this.getValue(r, c) : null,
+      state,
     };
   }
 
   // ── input ─────────────────────────────────────────────────────────────────────
+  // press on mouse down (with change when a cell's value changes), change
+  // while a percent cell fills, release on mouse up. Handlers get
+  // (values, pad); pad.lastCell says which cell.
 
   mousePressed() {
-    if (this.disabled || !this._containsPoint(this._mx(), this._my())) return;
+    if (this._isDisabled() || !this._containsPoint(this._mx(), this._my())) return;
     const cell = this._cellAt(this._mx(), this._my());
     if (!cell) {
       // Label area: double-click resets all cells to initial values
       if (this.label && this._my() >= this.y + this._totalH() - 16 && this._isDoubleClick()) {
         this._vals = this._initVals.map(row => [...row]);
-        this._fireChange(this._cellPayload(null, null, 'reset'));
-        if (this.onRelease) this.onRelease(this._cellPayload(null, null, 'reset'), this);
+        this._setLastCell(null, null, 'reset');
+        this._active = true;
+        this._firePress();
+        this._fireChange();
       }
       return;
     }
     const { r, c } = cell;
-    this.lastCell = { r, c };
+    this._active = true;
 
     if (this.mode === 'toggle') {
       this._vals[r][c] = this._vals[r][c] ? 0 : 1;
-      this._fireChange(this._cellPayload(r, c, 'change'));
+      this._setLastCell(r, c, 'change');
+      this._firePress();
+      this._fireChange();
       return;
     }
 
@@ -4565,7 +5329,9 @@ class GridPad extends ProControl {
         for (let cc = 0; cc < this.cols; cc++)
           this._vals[rr][cc] = 0;
       this._vals[r][c] = wasOn ? 0 : 1;
-      this._fireChange(this._cellPayload(r, c, 'change'));
+      this._setLastCell(r, c, 'change');
+      this._firePress();
+      this._fireChange();
       return;
     }
 
@@ -4574,22 +5340,28 @@ class GridPad extends ProControl {
       if (n > 0) {
         const dir = (mouseButton === RIGHT) ? -1 : 1;
         this._vals[r][c] = ((this._vals[r][c] + dir) % n + n) % n;
-        this._fireChange(this._cellPayload(r, c, 'change'));
+        this._setLastCell(r, c, 'change');
+        this._firePress();
+        this._fireChange();
+      } else {
+        this._setLastCell(r, c, 'change');
+        this._firePress();
       }
       return;
     }
 
     if (this.mode === 'button') {
       this._pressedCell = { r, c };
-      this._active      = true;
-      this._fireChange(this._cellPayload(r, c, 'on'));
+      this._setLastCell(r, c, 'on');
+      this._firePress();
       return;
     }
 
     // percent mode
     this._dir        = (mouseButton === RIGHT) ? -1 : 1;
     this._activeCell = { r, c };
-    this._active     = true;
+    this._setLastCell(r, c, 'change');
+    this._firePress();
 
     const now = millis();
     if (this._lastCell?.r === r && this._lastCell?.c === c &&
@@ -4598,33 +5370,28 @@ class GridPad extends ProControl {
       // accumulating between clicks doesn't interfere with snap direction.
       const v0 = this._lastCell.v0;
       this._vals[r][c] = v0 <= 0 ? 1 : v0 >= 1 ? 0 : v0 >= 0.5 ? 1 : 0;
-      this._fireChange(this._cellPayload(r, c, 'change'));
-      this._lastCell = null; this._active = false; this._activeCell = null;
+      this._setLastCell(r, c, 'change');
+      this._fireChange();
+      this._lastCell = null; this._activeCell = null;
       return;
     }
     this._lastCell = { r, c, t: now, v0: this._vals[r][c] };
   }
 
   mouseReleased() {
-    if (this._active) {
-      this._active = false;
-      if (this.mode === 'button') {
-        const pc = this._pressedCell;
-        this._pressedCell = null;
-        this._activeCell  = null;
-        if (pc) this.lastCell = { r: pc.r, c: pc.c };
-        if (pc) this._fireChange(this._cellPayload(pc.r, pc.c, 'off'));
-        if (this.onRelease && pc) this.onRelease(this._cellPayload(pc.r, pc.c, 'off'), this);
-      } else {
-        const ac = this._activeCell;
-        this._activeCell = null;
-        if (this.onRelease) this.onRelease(this._cellPayload(ac?.r ?? null, ac?.c ?? null, 'change'), this);
-      }
+    if (!this._active) return;
+    this._active = false;
+    if (this.mode === 'button') {
+      const pc = this._pressedCell;
+      this._pressedCell = null;
+      if (pc) this._setLastCell(pc.r, pc.c, 'off');
     }
+    this._activeCell = null;
+    this._fireRelease();
   }
 
   mouseMoved() {
-    if (this.disabled) return;
+    if (this._isDisabled()) return;
     this._hovered = this._containsPoint(this._mx(), this._my());
   }
 
@@ -4632,8 +5399,11 @@ class GridPad extends ProControl {
     super._tickSpring();
     if (!this._active || !this._activeCell || this.mode !== 'percent') return;
     const { r, c } = this._activeCell;
-    this._vals[r][c] = constrain(this._vals[r][c] + this._rate * this._dir, 0, 1);
-    this._fireChange(this._cellPayload(r, c, 'change'));
+    const prev = this._vals[r][c];
+    this._vals[r][c] = constrain(prev + this._rate * this._dir, 0, 1);
+    if (this._vals[r][c] === prev) return;
+    this._setLastCell(r, c, 'change');
+    this._fireChange();
   }
 }
 
@@ -4644,15 +5414,26 @@ window.GridPad = GridPad;
 // Multi-select chip panel. Each string in opts.words is shown as a rounded
 // pill; clicking toggles selection. Double-click the label to reset to the
 // initial selection.
-// onChange({selected, added, removed}) — one of added/removed is always non-null
-// during a toggle; both null on a label double-click reset.
+// value is the array of selected words. Events: press, change (value, control)
+// and release. tags.lastChange is { added, removed }: one is non-null during a
+// toggle; both are null on a label double-click reset.
 
 class TagSelector extends ProControl {
+  static events = _PC_EV_BUTTON;
+  static properties = {
+    ...ProControl.properties,
+    words:    { kind: 'text', label: 'Words',    def: ['Tag 1', 'Tag 2', 'Tag 3'], list: true },
+    selected: { kind: 'text', label: 'Selected', def: [], list: true },
+    ..._PC_P_SIZE(200, null),
+  };
+
   constructor(opts = {}) {
     super(opts);
     this.words     = opts.words    ?? ['Tag 1', 'Tag 2', 'Tag 3'];
-    this._selected = new Set(opts.selected ?? []);
-    this._initSel  = new Set(opts.selected ?? []);
+    const sel      = opts.selected ?? (Array.isArray(opts.value) ? opts.value : []);
+    this._selected = new Set(sel);
+    this._initSel  = new Set(sel);
+    this.lastChange = { added: null, removed: null };  // the word the last press added or removed
     this.width     = opts.width    ?? 200;
     this._fixedH   = opts.height   ?? null;
 
@@ -4694,6 +5475,10 @@ class TagSelector extends ProControl {
 
   get selected() { return [...this._selected]; }
   set selected(arr) { this._selected = new Set(arr); }
+
+  // value is the list of selected words, the same as selected.
+  get value()  { return this._selected ? [...this._selected] : []; }
+  set value(v) { if (Array.isArray(v)) this._selected = new Set(v); }
 
   _buildLayout() {
     this._layoutDirty = false;
@@ -4779,7 +5564,7 @@ class TagSelector extends ProControl {
 
     this._drawPanel(x, y, w, h);
 
-    if (this._hovered && !this.disabled) {
+    if (this._hovered && !this._isDisabled()) {
       push(); noStroke(); fill(this.theme.hoverGlow); rect(x, y, w, h, 4); pop();
     }
 
@@ -4794,7 +5579,7 @@ class TagSelector extends ProControl {
       const px  = x + pill.rx;
       const py  = y + pill.ry - this._scrollY;
       const sel = this._selected.has(pill.word);
-      const hov = this._hoveredWord === pill.word && !this.disabled;
+      const hov = this._hoveredWord === pill.word && !this._isDisabled();
       const pr  = 5;
 
       push();
@@ -4842,11 +5627,11 @@ class TagSelector extends ProControl {
     }
 
     if (this.label) this._drawLabel(x + w / 2, y + h - this._labelH + 2);
-    if (this.disabled) this._drawDisabled(x, y, w, h);
+    if (this._isDisabled()) this._drawDisabled(x, y, w, h);
   }
 
   mousePressed() {
-    if (this.disabled) return;
+    if (this._isDisabled()) return;
     const mx = this._mx(), my = this._my();
 
     // Scrollbar interaction takes priority
@@ -4877,7 +5662,10 @@ class TagSelector extends ProControl {
         this._selected.add(word);
         added = word;
       }
-      this._fireChange({selected: this.selected, added, removed});
+      this.lastChange = { added, removed };
+      this._active = true;
+      this._firePress();
+      this._fireChange();
       return;
     }
 
@@ -4887,14 +5675,20 @@ class TagSelector extends ProControl {
                       my <= this.y + this.height;
       if (inLabel && this._isDoubleClick()) {
         this._selected = new Set(this._initSel);
-        this._fireChange({selected: this.selected, added: null, removed: null});
-        if (this.onRelease) this.onRelease({selected: this.selected, added: null, removed: null}, this);
+        this.lastChange = { added: null, removed: null };
+        this._active = true;
+        this._firePress();
+        this._fireChange();
       }
     }
   }
 
   mouseReleased() {
     this._sbDragging = false;
+    if (this._active) {
+      this._active = false;
+      this._fireRelease();
+    }
   }
 
   mouseWheel(e) {
@@ -4935,14 +5729,24 @@ window.TagSelector = TagSelector;
 
 // ─── SliderSelector ──────────────────────────────────────────────────────────
 // A vertical fader that snaps to discrete string options.
-// opts: x, y, options[], state (index), width, height, label,
-//       onChange({index, label}), onRelease({index, label}), theme
+// opts: x, y, options[], state (index), width, height, label, theme
+// value is the selected option (set it with the option or its index);
+// state is its index. Events: change while it moves, release on let go.
 
 class SliderSelector extends ProControl {
+  static events = _PC_EV_MOVING;
+  static properties = {
+    ...ProControl.properties,
+    options: { kind: 'text',   label: 'Options', def: ['A', 'B', 'C'], list: true },
+    state:   { kind: 'number', label: 'State',   def: 0, help: 'Index into options.' },
+    style:   { kind: 'select', label: 'Style',   def: 'knob', options: ['knob', 'button'] },
+    ..._PC_P_SIZE(null, null),
+  };
+
   constructor(opts = {}) {
     super(Object.assign({ min: 0, max: 1, value: 0 }, opts));
     this.options       = opts.options ?? ['A', 'B', 'C'];
-    this.state         = constrain(opts.state ?? 0, 0, Math.max(0, this.options.length - 1));
+    this.state         = constrain(opts.state ?? _pcIndexIn(this.options, opts.value) ?? 0, 0, Math.max(0, this.options.length - 1));
     this._defaultState = this.state;
     this.style         = opts.style ?? 'knob';  // 'knob' | 'button'
 
@@ -4978,11 +5782,11 @@ class SliderSelector extends ProControl {
     };
   }
 
+  // value is the selected option; set it with an option or an index.
   get value() { return this.options ? (this.options[this.state] ?? null) : null; }
   set value(v) {
-    if (!this.options) return;
-    const i = this.options.indexOf(v);
-    if (i !== -1) this.state = i;
+    const i = _pcIndexOrWarn(this, this.options, v, 'option');
+    if (i !== null) this.state = i;
   }
 
   _trackTop()    { return this.y + this._trackPad; }
@@ -5030,7 +5834,7 @@ class SliderSelector extends ProControl {
 
     this._drawPanel(x, y, w, h);
 
-    if (this._hovered && !this.disabled) {
+    if (this._hovered && !this._isDisabled()) {
       push(); noStroke(); fill(this.theme.hoverGlow); rect(x, y, w, h, 4); pop();
     }
 
@@ -5074,7 +5878,7 @@ class SliderSelector extends ProControl {
     if (this._active) {
       this._drawTooltip(cx, this._capY(), this.options[this.state] ?? '');
     }
-    if (this.disabled) this._drawDisabled(x, y, w, h);
+    if (this._isDisabled()) this._drawDisabled(x, y, w, h);
   }
 
   _drawSSCap(cx, cy) {
@@ -5127,14 +5931,14 @@ class SliderSelector extends ProControl {
   }
 
   mousePressed() {
-    if (this.disabled) return;
+    if (this._isDisabled()) return;
     if (this._capHit(this._mx(), this._my())) {
       if (this._isDoubleClick()) {
         this._active = false;
         if (this.state !== this._defaultState) {
           this.state = this._defaultState;
-          this._fireChange({index: this.state, label: this.options[this.state]});
-          if (this.onRelease) this.onRelease({index: this.state, label: this.options[this.state]}, this);
+          this._fireChange();
+          this._fireRelease();
         }
         return;
       }
@@ -5145,30 +5949,30 @@ class SliderSelector extends ProControl {
   mouseReleased() {
     if (this._active) {
       this._active = false;
-      if (this.onRelease) this.onRelease({index: this.state, label: this.options[this.state]}, this);
+      this._fireRelease();
     }
   }
 
   mouseMoved() {
-    if (this.disabled) return;
+    if (this._isDisabled()) return;
     this._hovered = this._containsPoint(this._mx(), this._my());
     if (this._active) {
       const nearest = this._nearestTick(this._my());
       if (nearest !== this.state) {
         this.state = nearest;
-        this._fireChange({index: this.state, label: this.options[this.state]});
+        this._fireChange();
       }
     }
   }
 
   mouseWheel(e) {
-    if (this.disabled || !this._hovered) return;
+    if (this._isDisabled() || !this._hovered) return;
     const delta = e.deltaY ?? e.delta ?? 0;
     const dir   = delta > 0 ? 1 : -1;
     const next  = constrain(this.state + dir, 0, this.options.length - 1);
     if (next !== this.state) {
       this.state = next;
-      this._fireChange({index: this.state, label: this.options[this.state]});
+      this._fireChange();
     }
   }
 }
@@ -5179,9 +5983,28 @@ window.SliderSelector = SliderSelector;
 // A two-handle slider that defines a low/high range.
 // opts: x, y, width, height, min, max, valueLow, valueHigh, label,
 //       readout ('raw'|'percent'|'db'), showReadout, decimals, horizontal,
-//       showScale, showFader, onChange(low,high), onRelease(low,high), theme
+//       showScale, showFader, step, theme
+// value is { low, high }. Events: change (value, control) while a handle
+// moves, release on let go.
 
 class RangeSlider extends ProControl {
+  static events = _PC_EV_MOVING;
+  static properties = {
+    ...ProControl.properties,
+    min:       _PC_P_RANGE.min,
+    max:       _PC_P_RANGE.max,
+    valueLow:  { kind: 'number', label: 'Low',  def: 0 },
+    valueHigh: { kind: 'number', label: 'High', def: 1 },
+    step:      _PC_P_RANGE.step,
+    scale:     _PC_P_RANGE.scale,
+    ..._PC_P_READOUT,
+    horizontal: AnalogSlider.properties.horizontal,
+    style:      { kind: 'select', label: 'Style', def: 'knob', options: ['knob', 'button'] },
+    showScale:  AnalogSlider.properties.showScale,
+    showFader:  AnalogSlider.properties.showFader,
+    ..._PC_P_SIZE(null, null),
+  };
+
   constructor(opts = {}) {
     super(opts);
 
@@ -5189,12 +6012,14 @@ class RangeSlider extends ProControl {
     this.showReadout = opts.showReadout ?? true;  // false → hide value box, shrink panel
     this.decimals   = opts.decimals   ?? 2;
     this._decimalsSet = opts.decimals !== undefined;
+    this._applyStepDecimals(opts);
     this.horizontal = opts.horizontal ?? false;
     this.showFader  = opts.showFader  ?? true;
     this.style      = opts.style      ?? 'knob';   // 'knob' | 'button'
 
-    this.valueLow  = opts.valueLow  ?? this.min;
-    this.valueHigh = opts.valueHigh ?? this.max;
+    const v0 = (opts.value && typeof opts.value === 'object') ? _pcRangeValue(opts.value) : {};
+    this.valueLow  = opts.valueLow  ?? v0.low  ?? this.min;
+    this.valueHigh = opts.valueHigh ?? v0.high ?? this.max;
 
     this._capH     = this.style === 'button' ? 20 : 24;
     this._trackPad = this._capH / 2 + 2;
@@ -5212,6 +6037,15 @@ class RangeSlider extends ProControl {
       this.width     = opts.width     ?? 50;
       this.showScale = opts.showScale ?? true;
     }
+  }
+
+  // value is { low, high }, the same shape everywhere.
+  get value()  { return _pcRangeOut(this.valueLow, this.valueHigh); }
+  set value(v) {
+    if (!v || typeof v !== 'object') return;
+    const { low, high } = _pcRangeValue(v);
+    if (low  !== undefined) this.valueLow  = this.step > 0 ? _pcSnap(low,  this.step, this.min, this.max) : low;
+    if (high !== undefined) this.valueHigh = this.step > 0 ? _pcSnap(high, this.step, this.min, this.max) : high;
   }
 
   _getBindingFields() { return {lo: 'valueLow', hi: 'valueHigh'}; }
@@ -5336,7 +6170,7 @@ class RangeSlider extends ProControl {
 
     this._drawPanel(x, y, w, h);
 
-    if (this._hovered && !this.disabled) {
+    if (this._hovered && !this._isDisabled()) {
       push(); noStroke(); fill(this.theme.hoverGlow); rect(x, y, w, h, 4); pop();
     }
 
@@ -5389,7 +6223,7 @@ class RangeSlider extends ProControl {
     if (this._dragging === 'low')  this._drawTooltip(cx, lowY,  this._fmt(this.valueLow));
     if (this._dragging === 'high') this._drawTooltip(cx, highY, this._fmt(this.valueHigh));
 
-    if (this.disabled) this._drawDisabled(x, y, w, h);
+    if (this._isDisabled()) this._drawDisabled(x, y, w, h);
   }
 
   _drawH() {
@@ -5398,7 +6232,7 @@ class RangeSlider extends ProControl {
 
     this._drawPanel(x, y, w, h);
 
-    if (this._hovered && !this.disabled) {
+    if (this._hovered && !this._isDisabled()) {
       push(); noStroke(); fill(this.theme.hoverGlow); rect(x, y, w, h, 4); pop();
     }
 
@@ -5456,7 +6290,7 @@ class RangeSlider extends ProControl {
     if (this._dragging === 'low')  this._drawTooltip(lowX,  y - 2, this._fmt(this.valueLow));
     if (this._dragging === 'high') this._drawTooltip(highX, y - 2, this._fmt(this.valueHigh));
 
-    if (this.disabled) this._drawDisabled(x, y, w, h);
+    if (this._isDisabled()) this._drawDisabled(x, y, w, h);
   }
 
   // ── input ──────────────────────────────────────────────────────────────────
@@ -5488,14 +6322,14 @@ class RangeSlider extends ProControl {
   }
 
   mousePressed() {
-    if (this.disabled) return;
+    if (this._isDisabled()) return;
     const cap = this._whichCap(this._mx(), this._my());
     if (!cap) return;
     if (this._isDoubleClick()) {
       if (cap === 'low') this.valueLow  = this._defaultLow;
       else               this.valueHigh = this._defaultHigh;
-      this._fireChange({lo: this.valueLow, hi: this.valueHigh});
-      if (this.onRelease) this.onRelease({lo: this.valueLow, hi: this.valueHigh}, this);
+      this._fireChange();
+      this._fireRelease();
       return;
     }
     this._dragging  = cap;
@@ -5508,12 +6342,12 @@ class RangeSlider extends ProControl {
     if (this._dragging) {
       this._dragging  = null;
       this._dragStart = null;
-      if (this.onRelease) this.onRelease({lo: this.valueLow, hi: this.valueHigh}, this);
+      this._fireRelease();
     }
   }
 
   mouseMoved() {
-    if (this.disabled) return;
+    if (this._isDisabled()) return;
     this._hovered = this._containsPoint(this._mx(), this._my());
     if (!this._dragging || !this._dragStart) return;
 
@@ -5536,11 +6370,11 @@ class RangeSlider extends ProControl {
         this.valueHigh = this._fromNorm(constrain(n0H + delta, this._normLow(), 1));
       }
     }
-    this._fireChange({lo: this.valueLow, hi: this.valueHigh});
+    this._fireChange();
   }
 
   mouseWheel(e) {
-    if (this.disabled || !this._hovered) return;
+    if (this._isDisabled() || !this._hovered) return;
     const delta = (e.deltaY ?? e.delta ?? 0) * 0.001;
     const mx = this._mx(), my = this._my();
     if (this.horizontal) {
@@ -5560,7 +6394,7 @@ class RangeSlider extends ProControl {
         this.valueHigh = this._fromNorm(constrain(this._normHigh() - delta, this._normLow(), 1));
       }
     }
-    this._fireChange({lo: this.valueLow, hi: this.valueHigh});
+    this._fireChange();
     return false;
   }
 }
@@ -5569,10 +6403,48 @@ window.RangeSlider = RangeSlider;
 
 // ─── Panel ───────────────────────────────────────────────────────────────────
 // Container that hosts ProControls positioned relative to the panel's
-// top-left. Use .add(control) to attach controls.  Clips content, draws
-// scrollbars when children extend beyond the panel bounds.
+// top-left. Clips content, draws scrollbars when children extend beyond the
+// panel bounds.
+//
+//   panel.add(ctrl)        adopt a control; panel[ctrl.name] then returns it
+//   panel[i]               the i-th child; panel[i] = ctrl puts ctrl in slot i
+//   panel.values           { name: value } for every child; writable
+//   panel.set(name, value) or panel.set({ name: value }), the same as writing values
+//   panel.remove(child)    take a child out without destroying it
+//   panel.on('change', (value, child) => …)   hears every child
+
+const _PC_INDEX = /^(0|[1-9]\d*)$/;
+
+// panel[i] and panel[i] = ctrl need to catch any index, including ones past
+// the end, so a Panel is wrapped in a Proxy.
+const _pcPanelTraps = {
+  get(target, key, receiver) {
+    if (typeof key === 'string' && _PC_INDEX.test(key)) return target._children[+key];
+    return Reflect.get(target, key, receiver);
+  },
+  set(target, key, value, receiver) {
+    if (typeof key === 'string' && _PC_INDEX.test(key)) { receiver._setSlot(+key, value); return true; }
+    return Reflect.set(target, key, value, receiver);
+  },
+  has(target, key) {
+    if (typeof key === 'string' && _PC_INDEX.test(key)) return +key < target._children.length;
+    return Reflect.has(target, key);
+  },
+};
 
 class Panel extends ProControl {
+  static inValues = false;   // a nested panel's values stay in that panel
+  static events = {
+    change:  { label: 'When a control moves', args: _PC_VALUE_ARGS, help: 'Fires when any control in the panel changes, with that control\'s value and the control.' },
+    release: { label: 'When a control is let go', args: _PC_VALUE_ARGS, help: 'Fires when the person lets go of any control in the panel.' },
+    press:   { label: 'When a control is pressed', args: _PC_VALUE_ARGS, help: 'Fires when the person presses a button or pad in the panel.' },
+  };
+  static properties = {
+    ...ProControl.properties,
+    ..._PC_P_SIZE(300, 200),
+    ..._PC_P_WINDOW,
+  };
+
   constructor(opts = {}) {
     super(Object.assign({ min: 0, max: 1, value: 0 }, opts));
     this.width      = opts.width  ?? 300;
@@ -5600,6 +6472,11 @@ class Panel extends ProControl {
     this._initH        = this.height;
     this._initMinimized = this._minimized;
     this._autoLayout   = { nextX: 8, nextY: 8, rightEdge: 8 };  // panel-specific auto-placement
+
+    const proxy = new Proxy(this, _pcPanelTraps);
+    const i = _proControlRegistry.indexOf(this);
+    if (i !== -1) _proControlRegistry[i] = proxy;
+    return proxy;
   }
 
   _cloneOpts() {
@@ -5607,16 +6484,16 @@ class Panel extends ProControl {
       x:            this._x,
       y:            this._y,
       label:        this.label,
+      name:         this.name,
       theme:        Object.assign({}, this.theme),
       width:        this.width,
       height:       this.height,
       visible:      this._visible,
+      disabled:     this.disabled,
       minimized:    this._minimized,
       minimizable:  this.minimizable,
       movable:      this.movable,
       resizable:    this.resizable,
-      onChange:     this.onChange,
-      onRelease:    this.onRelease,
     };
   }
 
@@ -5637,6 +6514,7 @@ class Panel extends ProControl {
     opts.x = nx;
     opts.y = ny;
     const newPanel = new Panel(opts);
+    _pcCopyHandlers(this, newPanel);
     // Copy children with same relative positions (x, y are relative to panel)
     for (const child of this._children) {
       const childCopy = child.clone();
@@ -5684,14 +6562,98 @@ class Panel extends ProControl {
     return mx >= r.bx && mx <= r.bx + r.bsz && my >= r.by && my <= r.by + r.bsz;
   }
 
-  // De-register a control from the global loop and adopt it into this panel.
+  _bounds() { return { x: this.x, y: this.y, w: this.width, h: this._drawnH() }; }
+
+  // ── Children ────────────────────────────────────────────────────────────────
+
+  // Take a control off the canvas (or out of another panel) and adopt it.
   add(control) {
+    if (!(control instanceof ProControl)) {
+      _pcWarn(`panel.add() needs a ProControls control, such as new AnalogSlider({ … }). Pass the control itself.`, 'add-type');
+      return control;
+    }
+    if (control._destroyed) {
+      _pcWarn(`${_pcWho(control)} was destroyed, so it can't be added to a panel. Make a new control instead.`, `add-destroyed:${control.name}`);
+      return control;
+    }
+    if (control === this || this._isInside(control)) {
+      _pcWarn(`a panel can't be added to itself or to a panel inside it. Add it to a different panel.`, 'add-self');
+      return control;
+    }
+    this._adopt(control, this._children.length);
+    return control;
+  }
+
+  _isInside(control) {
+    for (let p = this._parentPanel; p; p = p._parentPanel) if (p === control) return true;
+    return false;
+  }
+
+  _adopt(control, index) {
+    if (control._parentPanel === this) return;
+    if (control._parentPanel) control._parentPanel._removeChild(control);
     control._detach();
     control._parentPanel = this;
-    this._children.push(control);
-    this._attachPanelNotify(control);
+    this._children.splice(index, 0, control);
+    _pcLinkName(this, control);
     if (this._boundData) this._bindChild(control);
-    return control;
+  }
+
+  // Take a child out without destroying it. It stops drawing until it is
+  // added to a panel again. remove() with no child destroys the panel.
+  remove(child) {
+    if (child === undefined) return this.destroy();
+    if (!this._children.includes(child)) {
+      _pcWarn(`panel.remove() was given a control that isn't in this panel, so nothing changed. Check which panel holds it with control.panel.`, 'remove-missing');
+      return child;
+    }
+    this._removeChild(child);
+    return child;
+  }
+
+  _removeChild(child) {
+    const i = this._children.indexOf(child);
+    if (i === -1) return;
+    this._children.splice(i, 1);
+    _pcUnlinkName(this, child);
+    child._parentPanel = null;
+    child._hovered = false;
+    child._active  = false;
+  }
+
+  // panel[i] = ctrl. A new control replaces the child in slot i, which leaves
+  // the panel without being destroyed. A control already in the panel swaps
+  // places with the child in slot i, so [p[0], p[1]] = [p[1], p[0]] works.
+  _setSlot(i, control) {
+    const n = this._children.length;
+    if (!(control instanceof ProControl)) {
+      _pcWarn(`panel[${i}] can only hold a ProControls control. Assign a control, such as panel[${i}] = new Dial({ … }).`, 'slot-type');
+      return;
+    }
+    if (i > n) {
+      _pcWarn(`panel[${i}] is past the end of this panel, which has ${n} control${n === 1 ? '' : 's'}, so nothing changed. Use panel[${n}] = control or panel.add(control) to add one at the end.`,
+        `slot-past:${i}:${n}`);
+      return;
+    }
+    if (i === n) { this.add(control); return; }
+    const old = this._children[i];
+    if (old === control) return;
+    const at = this._children.indexOf(control);
+    if (at !== -1) {
+      this._children[at] = old;
+      this._children[i]  = control;
+      return;
+    }
+    if (control._destroyed || control === this || this._isInside(control)) { this.add(control); return; }
+    this._removeChild(old);
+    this._adopt(control, i);
+  }
+
+  // Destroying a panel destroys everything in it.
+  destroy() {
+    for (const c of [...this._children]) { c._parentPanel = null; c.destroy(); }
+    this._children = [];
+    super.destroy();
   }
 
   bind(dataObj) {
@@ -5715,65 +6677,32 @@ class Panel extends ProControl {
     }
   }
 
+  // ── Values ──────────────────────────────────────────────────────────────────
+
+  // { name: value } for every child that has a value. Writing changes only
+  // the names listed, and fires no change events.
   get values() { return this._data(); }
+  set values(obj) { _pcSetValues(this, obj); }
 
-  // Wire up a child control so changes/releases fire panel.onChange / panel.onRelease.
-  _attachPanelNotify(control) {
-    const notifyChange  = () => { if (this.onChange)  this.onChange(this._data(), this); };
-    const notifyRelease = () => { if (this.onRelease) this.onRelease(this._data(), this); };
+  get value()  { return this._data(); }
+  set value(v) { if (v && typeof v === 'object') _pcSetValues(this, v); }
 
-    if (control instanceof XYPad) {
-      const ucX = control.onChangeX, ucY = control.onChangeY;
-      control.onChangeX = (...a) => { if (ucX) ucX(...a); notifyChange(); };
-      control.onChangeY = (...a) => { if (ucY) ucY(...a); notifyChange(); };
-      const ucR = control.onRelease;
-      control.onRelease = (...a) => { if (ucR) ucR(...a); notifyRelease(); };
-    } else if (control instanceof IconButton) {
-      const uc = control.onClick;
-      control.onClick = (...a) => { if (uc) uc(...a); notifyChange(); notifyRelease(); };
-    } else {
-      const ucC = control.onChange,  ucR = control.onRelease;
-      control.onChange  = (...a) => { if (ucC) ucC(...a); notifyChange(); };
-      control.onRelease = (...a) => { if (ucR) ucR(...a); notifyRelease(); };
-    }
+  // panel.set('freq', 440) or panel.set({ freq: 440 }): the same as writing values.
+  set(name, value) {
+    if (name && typeof name === 'object') _pcSetValues(this, name);
+    else _pcSetValues(this, { [name]: value });
+    return this;
   }
 
-  // Returns an object snapshot of all child control values.
-  // Field names come from the control's label (spaces/punctuation stripped),
-  // or ClassName + counter when there is no label (e.g. AnalogSlider1).
   _data() {
     const result = {};
     for (const c of this._children) {
-      const val = this._controlValue(c);
-      if (val === undefined) continue;
-      result[this._fieldKey(c)] = val;
+      if (!_pcHasValue(c)) continue;
+      const v = c.value;
+      if (v === undefined) continue;
+      result[c.name] = v;
     }
     return result;
-  }
-
-  _fieldKey(c) {
-    return c.name;
-  }
-
-  _controlValue(c) {
-    if (c instanceof Markup || c instanceof Menu || c instanceof Panel ||
-        c instanceof VUMeter || c instanceof LEDMeter || c instanceof ADSRDisplay)
-      return undefined;
-    if (c instanceof RangeSlider) return { low: c.valueLow, high: c.valueHigh };
-    if (c instanceof XYPad)       return { x: c.valueX, y: c.valueY };
-    if (c instanceof TagSelector) return [...c.selected];
-    if (c instanceof MultiSlider || c instanceof MultiDial || c instanceof GridPad)
-      return c.values;
-    if (c instanceof Switch)         return c.states?.[c.state] ?? c.state;
-    if (c instanceof Selector)       return c.options?.[c.state] ?? c.state;
-    if (c instanceof SliderSelector) return c.options?.[c.state] ?? c.state;
-    if (c instanceof IconButton)     return c.state;
-    return c.value ?? null;
-  }
-
-  remove() {
-    super.remove();
-    this._children = [];
   }
 
   // ── Content / scroll geometry ───────────────────────────────────────────────
@@ -6114,6 +7043,17 @@ window.Panel = Panel;
 // resolved against the canvas or the parent Panel's content area.
 
 class Bevel extends ProControl {
+  static inValues = false;
+  static events = {};
+  static properties = {
+    label: ProControl.properties.label,
+    name:  ProControl.properties.name,
+    x:     { kind: 'text', label: 'X (vertical line)',   def: null, help: 'Pixels, or a percent such as "50%". Leave empty for no vertical line.' },
+    y:     { kind: 'text', label: 'Y (horizontal line)', def: null, help: 'Pixels, or a percent such as "50%". Leave empty for no horizontal line.' },
+    style: { kind: 'select', label: 'Style', def: 'thin', options: ['thin', 'deep', 'color'] },
+    visible: ProControl.properties.visible,
+  };
+
   constructor(opts = {}) {
     // Suppress auto-placement entirely — Bevel is a pure cosmetic element.
     super(Object.assign({ min: 0, max: 1, value: 0,
@@ -6255,16 +7195,28 @@ window.Bevel = Bevel;
 
 // ─── MessageDialog ───────────────────────────────────────────────────────────
 // A movable dialog that displays a formatted message and optional action buttons.
-// opts: x, y, message, buttons[], label, width, movable,
-//       onButton(index, label), theme
+// opts: x, y, message, buttons[], label, width, movable, theme,
+//       onButton(index, label, dialog)
+// value is the label of the button that was clicked, or null before then.
 
 class MessageDialog extends ProControl {
+  static inValues = false;
+  static events = {
+    button:  { label: 'When a button is clicked', args: ['index', 'label', 'control'], help: 'Fires with the button index (0 is the first), its label, and the dialog.' },
+  };
+  static properties = {
+    ...ProControl.properties,
+    message: { kind: 'text', label: 'Message', def: 'Message' },
+    buttons: { kind: 'text', label: 'Buttons', def: ['OK'], list: true },
+    movable: { kind: 'bool', label: 'Movable', def: true },
+    width:   { kind: 'number', label: 'Width', def: 220 },
+  };
+
   constructor(opts = {}) {
-    super(Object.assign({ min: 0, max: 1, value: 0 }, opts));
+    super(Object.assign({ min: 0, max: 1, value: null }, opts));
     this.message  = opts.message  ?? 'Message';
     this.buttons  = opts.buttons  ?? ['OK'];
     this.movable  = opts.movable  !== false;
-    this.onButton = opts.onButton ?? null;
 
     this._padX      = 14;
     this._padY      = 10;
@@ -6300,7 +7252,6 @@ class MessageDialog extends ProControl {
       message:  this.message,
       buttons:  [...this.buttons],
       movable:  this.movable,
-      onButton: this.onButton,
       width:    this.width,
     };
   }
@@ -6416,7 +7367,7 @@ class MessageDialog extends ProControl {
       pop();
     }
 
-    if (this.disabled) this._drawDisabled(x, y, w, h);
+    if (this._isDisabled()) this._drawDisabled(x, y, w, h);
   }
 
   mousePressed() {
@@ -6432,8 +7383,9 @@ class MessageDialog extends ProControl {
     // Button click
     const bi = this._hitBtnIndex(mouseX, mouseY);
     if (bi !== -1) {
-      if (this.onButton) this.onButton(bi, this.buttons[bi], this);
-      this.remove();
+      this._value = this.buttons[bi];
+      this._emit('button', bi, this.buttons[bi], this);
+      this.destroy();
     }
   }
 
@@ -6461,18 +7413,32 @@ window.MessageDialog = MessageDialog;
 // the buttons.  Keyboard events are captured via a document listener while the
 // field is focused; the listener is removed on blur or remove().
 // opts: x, y, message, buttons[], label, inputValue, inputPlaceholder, width,
-//       movable, onButton(index, label), onSubmit(value), theme
+//       movable, theme, onButton(index, label, dialog), onSubmit(value, dialog)
+// value is the text in the field, the same as inputValue.
 
 class InputDialog extends ProControl {
+  static inValues = false;
+  static events = {
+    button:  MessageDialog.events.button,
+    submit:  { label: 'When submitted', args: _PC_VALUE_ARGS, help: 'Fires with the text when the person presses Enter or clicks the last button.' },
+    change:  { label: 'While typing',   args: _PC_VALUE_ARGS, help: 'Fires with the text each time the person types or deletes.' },
+    release: { label: 'When let go',    args: _PC_VALUE_ARGS, help: 'Fires when the person lets go of the mouse after pressing on the dialog.' },
+  };
+  static properties = {
+    ...MessageDialog.properties,
+    message:          { kind: 'text', label: 'Message',     def: 'Enter a value:' },
+    buttons:          { kind: 'text', label: 'Buttons',     def: ['OK', 'Cancel'], list: true },
+    inputValue:       { kind: 'text', label: 'Text',        def: '' },
+    inputPlaceholder: { kind: 'text', label: 'Placeholder', def: '' },
+  };
+
   constructor(opts = {}) {
     super(Object.assign({ min: 0, max: 1, value: 0 }, opts));
     this.message          = opts.message          ?? 'Enter a value:';
     this.buttons          = opts.buttons          ?? ['OK', 'Cancel'];
     this.movable          = opts.movable          !== false;
-    this.onButton         = opts.onButton         ?? null;
     this.inputValue       = opts.inputValue       ?? '';
     this.inputPlaceholder = opts.inputPlaceholder ?? '';
-    this.onSubmit         = opts.onSubmit         ?? null;
 
     this._padX        = 14;
     this._padY        = 10;
@@ -6519,10 +7485,8 @@ class InputDialog extends ProControl {
       message:           this.message,
       buttons:           [...this.buttons],
       movable:           this.movable,
-      onButton:          this.onButton,
       inputValue:        this.inputValue,
       inputPlaceholder:  this.inputPlaceholder,
-      onSubmit:          this.onSubmit,
       width:             this.width,
     };
   }
@@ -6580,16 +7544,20 @@ class InputDialog extends ProControl {
     return -1;
   }
 
+  get value()  { return this.inputValue; }
+  set value(v) { this.inputValue = String(v ?? ''); this._cursorPos = this.inputValue.length; }
+
   _handleKey(e) {
-    if (!this._inputFocused) return;
+    if (!this._inputFocused || this._destroyed || !this.visible || this._isDisabled()) return;
     const v   = this.inputValue;
     const pos = this._cursorPos;
 
     if (e.key === 'Enter') {
-      const val = this.inputValue;
-      if (this.onSubmit) this.onSubmit(val, this);
-      if (this.onButton) this.onButton(this.buttons.length - 1, this.buttons[this.buttons.length - 1], val, this);
-      this.remove();
+      const val  = this.inputValue;
+      const last = this.buttons.length - 1;
+      this._emit('submit', val, this);
+      if (last >= 0) this._emit('button', last, this.buttons[last], this);
+      this.destroy();
       e.preventDefault();
       return;
     } else if (e.key === 'Backspace') {
@@ -6607,6 +7575,7 @@ class InputDialog extends ProControl {
 
     this._cursorMs = millis();
     e.preventDefault();
+    if (this.inputValue !== v) this._fireChange();
   }
 
   _focus() {
@@ -6622,8 +7591,8 @@ class InputDialog extends ProControl {
     document.removeEventListener('keydown', this._keyHandler);
   }
 
-  remove() {
-    super.remove();
+  destroy() {
+    super.destroy();
     this._blur();
   }
 
@@ -6741,11 +7710,12 @@ class InputDialog extends ProControl {
       pop();
     }
 
-    if (this.disabled) this._drawDisabled(x, y, w, h);
+    if (this._isDisabled()) this._drawDisabled(x, y, w, h);
   }
 
   mousePressed() {
     if (!this._inBounds(mouseX, mouseY)) { this._blur(); return; }
+    this._pressedHere = true;
 
     // Title bar interactions — double-click to reset, or drag
     if (this._titleH > 0 && mouseY < this.y + this._titleH) {
@@ -6791,16 +7761,19 @@ class InputDialog extends ProControl {
     const bi = this._hitBtnIndex(mouseX, mouseY);
     if (bi !== -1) {
       const val = this.inputValue;
-      if (bi === this.buttons.length - 1 && this.onSubmit) this.onSubmit(val, this);
-      if (this.onButton) this.onButton(bi, this.buttons[bi], val, this);
-      this.remove();
+      if (bi === this.buttons.length - 1) this._emit('submit', val, this);
+      this._emit('button', bi, this.buttons[bi], this);
+      this.destroy();
     }
   }
 
   mouseReleased() {
     this._draggingPanel = false;
     this._dragPanelOff  = null;
-    if (this.onRelease) this.onRelease(this.inputValue, this);
+    if (this._pressedHere) {
+      this._pressedHere = false;
+      this._fireRelease();
+    }
   }
 
   mouseMoved() {
@@ -6822,22 +7795,40 @@ window.InputDialog = InputDialog;
 // Requires in <head>:
 //   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined&display=block" rel="stylesheet">
 // opts: x, y, icon (ligature string), size, label (inside button below icon),
-//       toggle, state, iconSize, onClick(state?), disabled, theme
+//       toggle, state, iconSize, disabled, theme
+// Events: press on mouse down (a toggle flips first, then change fires with
+// the new state), release on mouse up, click when let go over the button.
 
 class IconButton extends ProControl {
+  static events = {
+    press:   { label: 'When pressed', args: _PC_VALUE_ARGS, help: 'Fires when the person presses the button. A toggle has already flipped.' },
+    change:  { label: 'When toggled', args: _PC_VALUE_ARGS, help: 'Toggle buttons only: fires with the new state (true or false) when pressed.' },
+    release: _PC_EV.release,
+    click:   { label: 'When clicked', args: _PC_VALUE_ARGS, help: 'Fires when the person lets go over the button, completing a click.' },
+  };
+  static properties = {
+    ...ProControl.properties,
+    icon:     { kind: 'text',   label: 'Icon',      def: 'star', help: 'A Material Symbols name, such as play_arrow.' },
+    size:     { kind: 'number', label: 'Size',      def: 44 },
+    toggle:   { kind: 'bool',   label: 'Toggle',    def: false },
+    state:    { kind: 'bool',   label: 'On',        def: false },
+    iconSize: { kind: 'number', label: 'Icon size', def: null },
+  };
+
   constructor(opts = {}) {
     super(opts);
     this.icon    = opts.icon    ?? 'star';
     this.size    = opts.size    ?? 44;
     this.toggle  = opts.toggle  ?? false;
-    this.state   = opts.state   ?? false;
-    this.onChange = opts.onChange ?? null;
-    this.onRelease = opts.onRelease ?? null;
-    this.onClick = opts.onClick ?? null;
+    this.state   = opts.state   ?? (typeof opts.value === 'boolean' ? opts.value : false);
     this._iconSz = opts.iconSize ?? Math.round(this.size * 0.58);
     this.width   = this.size;
     this.height  = this.size;
   }
+
+  // value is the toggle state (true / false); a momentary button is false.
+  get value()  { return !!this.state; }
+  set value(v) { this.state = !!v; }
 
   _getPrimaryProperty() { return 'state'; }
 
@@ -6848,7 +7839,6 @@ class IconButton extends ProControl {
       size:     this.size,
       toggle:   this.toggle,
       state:    this.state,
-      onClick:  this.onClick,
       iconSize: this._iconSz,
     };
   }
@@ -6886,7 +7876,7 @@ class IconButton extends ProControl {
     gc.fillRect(bx, by, bw, bh);
 
     // Hover tint
-    if (this._hovered && !pr && !on && !this.disabled) {
+    if (this._hovered && !pr && !on && !this._isDisabled()) {
       gc.fillStyle = 'rgba(255,255,255,0.10)';
       gc.fillRect(bx, by, bw, bh);
     }
@@ -6959,36 +7949,28 @@ class IconButton extends ProControl {
       pop();
     }
 
-    if (this.disabled) this._drawDisabled(x, y, sz, sz);
+    if (this._isDisabled()) this._drawDisabled(x, y, sz, sz);
   }
 
   mousePressed() {
-    if (this.disabled) return;
+    if (this._isDisabled()) return;
     if (this._containsPoint(this._mx(), this._my())) {
       this._active = true;
-      const buttonLabel = this.label || this.icon;
-      const callbackData = { buttonState: true, label: buttonLabel };
-      this._fireChange(callbackData);
+      if (this.toggle) this.state = !this.state;
+      this._firePress();
+      if (this.toggle) this._fireChange();
     }
   }
 
   mouseReleased() {
     if (!this._active) return;
-    if (this._containsPoint(this._mx(), this._my())) {
-      if (this.toggle) {
-        this.state = !this.state;
-      }
-      const buttonLabel = this.label || this.icon;
-      const callbackData = { buttonState: false, label: buttonLabel };
-      this._fireChange(callbackData);
-      if (this.onRelease) this.onRelease(callbackData, this);
-      if (this.onClick) this.onClick(callbackData, this);
-    }
     this._active = false;
+    this._fireRelease();
+    if (this._containsPoint(this._mx(), this._my())) this._emit('click', this.value, this);
   }
 
   mouseMoved() {
-    if (this.disabled) return;
+    if (this._isDisabled()) return;
     this._hovered = this._containsPoint(this._mx(), this._my());
   }
 }
@@ -7000,14 +7982,28 @@ window.IconButton = IconButton;
 // items: array where each entry is either a string (leaf) or an array of strings
 //   (submenu) where the first string is the top-level label and the rest are
 //   the submenu items.
-// opts: x, y, orientation ('top'|'bottom'|'left'|'right'), items, width, onChange
+// opts: x, y, orientation ('top'|'bottom'|'left'|'right'), items, width
+// value is the last choice, { label, path }, or null before the first one.
+// Choosing an item fires press and change; letting go fires release.
 
 class Menu extends ProControl {
+  static inValues = false;
+  static events = {
+    press:   { label: 'When an item is pressed', args: _PC_VALUE_ARGS, help: 'Fires when the person picks an item, with { label, path }.' },
+    change:  { label: 'When an item is chosen',  args: _PC_VALUE_ARGS, help: 'Fires with { label, path } for the chosen item.' },
+    release: _PC_EV.release,
+  };
+  static properties = {
+    ...ProControl.properties,
+    items:       { kind: 'text',   label: 'Items', def: ['File', 'Edit', 'View'], json: true, help: 'Labels; a list such as ["File", "Open", "Save"] makes a submenu.' },
+    orientation: { kind: 'select', label: 'Orientation', def: 'top', options: ['top', 'bottom', 'left', 'right', 'popup'] },
+    width:       { kind: 'number', label: 'Width', def: null },
+  };
+
   constructor(opts = {}) {
-    super(opts);
+    super(Object.assign({ value: null }, opts));
     this.items       = opts.items       ?? ['File', 'Edit', 'View'];
     this.orientation = opts.orientation ?? 'top';
-    this.onChange    = opts.onChange    ?? null;
 
     this._barH      = 28;   // row height for each item / bar height
     this._itemPadX  = 12;   // label horizontal inset
@@ -7039,7 +8035,6 @@ class Menu extends ProControl {
       theme:       Object.assign({}, this.theme),
       items:       this.items.map(i => Array.isArray(i) ? [...i] : i),
       orientation: this.orientation,
-      onChange:    this.onChange,
       width:       this._explicitW,
     };
   }
@@ -7159,7 +8154,7 @@ class Menu extends ProControl {
 
   // ── Events ───────────────────────────────────────────────────────────────
   mousePressed() {
-    if (this.disabled || this._layoutDirty) return;
+    if (this._isDisabled() || this._layoutDirty) return;
 
     const i = this._hitItem(mouseX, mouseY);
     if (i >= 0) {
@@ -7169,9 +8164,10 @@ class Menu extends ProControl {
         this._subCache   = null;
         this._subCacheFor = -1;
       } else {
-        this._fireChange({label, path: [label]});
+        this._choose(label, [label]);
         this._openIdx = -1;
       }
+      this._pressedHere = true;
       return;
     }
 
@@ -7180,7 +8176,8 @@ class Menu extends ProControl {
       if (j >= 0) {
         const parent = this._parsed(this._openIdx);
         const subLabel = parent.sub[j];
-        this._fireChange({label: subLabel, path: [parent.label, subLabel]});
+        this._pressedHere = true;
+        this._choose(subLabel, [parent.label, subLabel]);
         this._openIdx    = -1;
         this._subCache   = null;
         this._subCacheFor = -1;
@@ -7193,12 +8190,20 @@ class Menu extends ProControl {
     }
   }
 
+  _choose(label, path) {
+    this._value = { label, path };
+    this._firePress();
+    this._fireChange();
+  }
+
   mouseReleased() {
-    if (this.onRelease) this.onRelease(null, this);
+    if (!this._pressedHere) return;
+    this._pressedHere = false;
+    this._fireRelease();
   }
 
   mouseMoved() {
-    if (this.disabled) return;
+    if (this._isDisabled()) return;
     this._hoverIdx    = this._hitItem(mouseX, mouseY);
     this._hoverSubIdx = this._hitSub(mouseX, mouseY);
   }
@@ -7344,7 +8349,7 @@ class Menu extends ProControl {
       }
     }
 
-    if (this.disabled) this._drawDisabled(bx, by, barW, barH);
+    if (this._isDisabled()) this._drawDisabled(bx, by, barW, barH);
   }
 }
 
@@ -7377,6 +8382,19 @@ window.PopupMenu = PopupMenu;
 //   x, y, width, height, text, fontSize, padding, lineSpacing, theme
 
 class Markup extends ProControl {
+  static inValues = false;
+  static events = {
+    click: { label: 'When clicked', args: ['href', 'control'], help: 'Fires with a link\'s address when one is clicked (instead of opening it), or null for a click elsewhere.' },
+  };
+  static properties = {
+    ...ProControl.properties,
+    text:        { kind: 'text',   label: 'Text', def: '', help: 'Wiki-style markup: = Heading =, \'\'\'bold\'\'\', [[url|link]].' },
+    ..._PC_P_SIZE(280, 200),
+    fontSize:    { kind: 'number', label: 'Font size',    def: 12 },
+    padding:     { kind: 'number', label: 'Padding',      def: 10 },
+    lineSpacing: { kind: 'number', label: 'Line spacing', def: 1.5 },
+  };
+
   constructor(opts = {}) {
     super(opts);
     this.width       = opts.width       ?? 280;
@@ -7390,9 +8408,12 @@ class Markup extends ProControl {
     this._blocks     = [];
     this._links      = [];
     this._popupHref  = null;
-    this.onClick     = opts.onClick ?? null;
     this.text = opts.text ?? '= Markup =\nWiki-formatted text panel.\n* Bold: \'\'\'bold\'\'\'\n* Italic: \'\'italic\'\'\n* Links: [[https://example.com|Label]]';
   }
+
+  // value is the markup text, the same as text.
+  get value()  { return this._text; }
+  set value(v) { this.text = v ?? ''; }
 
   get text()  { return this._text; }
   set text(v) {
@@ -7416,7 +8437,6 @@ class Markup extends ProControl {
       padding:     this.padding,
       lineSpacing: this.lineSpacing,
       text:        this._text,
-      onClick:     this.onClick,
     };
   }
 
@@ -7817,7 +8837,7 @@ class Markup extends ProControl {
       gc.restore();
     }
 
-    if (this.disabled) this._drawDisabled(x, y, pw, ph);
+    if (this._isDisabled()) this._drawDisabled(x, y, pw, ph);
   }
 
   mouseMoved() {
@@ -7853,9 +8873,9 @@ class Markup extends ProControl {
     for (const lnk of this._links) {
       if (mx >= lnk.x && mx <= lnk.x + lnk.w &&
           my >= lnk.y && my <= lnk.y + lnk.h) {
-        if (this.onClick) {
+        if (this._handlers.click?.length) {
           this._popupHref = lnk.href;
-          this.onClick(lnk.href, this);
+          this._emit('click', lnk.href, this);
         } else if (this._isValidUrl(lnk.href)) {
           this._openLink(lnk.href);
         }
@@ -7864,7 +8884,7 @@ class Markup extends ProControl {
     }
 
     this._popupHref = null;
-    if (this.onClick) this.onClick(null, this);
+    this._emit('click', null, this);
   }
 
   mouseWheel(e) {
@@ -7916,6 +8936,14 @@ function _drawTitleLED(x, y, titleH, brightness) {
 // opts: height(24), width(canvas width), visible, theme
 
 class StatusPanel extends ProControl {
+  static inValues = false;
+  static events = {};
+  static properties = {
+    ...ProControl.properties,
+    width:  { kind: 'number', label: 'Width',  def: null, help: 'Defaults to the canvas width.' },
+    height: { kind: 'number', label: 'Height', def: 24 },
+  };
+
   constructor(opts = {}) {
     const h = opts.height ?? 24;
     super(Object.assign({ min: 0, max: 1, value: 0, x: 0, y: 0 }, opts));
@@ -8097,8 +9125,8 @@ window.closeStatusPanel = function() {
 };
 
 // ─── ModalPanel ───────────────────────────────────────────────────────────────
-// A promise-based modal dialog. Call show() to open; it returns a Promise that
-// resolves with a values object when Save is clicked, or null on Cancel.
+// A modal dialog. show() opens it and returns the modal, which can be awaited:
+// it resolves with a values object when Save is clicked, or null on Cancel.
 // Usage (requires async function):
 //   async function mousePressed() {
 //     const result = await modal.show();
@@ -8106,6 +9134,20 @@ window.closeStatusPanel = function() {
 //   }
 
 class ModalPanel extends ProControl {
+  static inValues = false;
+  static events = {
+    button:  { label: 'When a button is clicked', args: ['index', 'label', 'control'], help: 'Fires with 0 for Save or 1 for Cancel, the button label, and the panel.' },
+    submit:  { label: 'When saved', args: _PC_VALUE_ARGS, help: 'Fires when Save is clicked, with { name: value } for every control in the panel.' },
+    change:  Panel.events.change,
+    release: Panel.events.release,
+    press:   Panel.events.press,
+  };
+  static properties = {
+    label: ProControl.properties.label,
+    name:  ProControl.properties.name,
+    width: { kind: 'number', label: 'Width', def: 380 },
+  };
+
   constructor(opts = {}) {
     super(Object.assign({ min: 0, max: 1, value: 0, x: 0, y: 0 }, opts));
     this.label     = opts.label ?? '';
@@ -8113,6 +9155,7 @@ class ModalPanel extends ProControl {
     this._children = [];
     this._active   = false;
     this._resolve  = null;
+    this._result   = Promise.resolve(null);
     this._titleH   = 28;
     this._padX     = 14;
     this._padY     = 10;
@@ -8125,15 +9168,43 @@ class ModalPanel extends ProControl {
 
   get isOpen() { return this._active; }
 
+  // visible means open: show() opens the modal, hide() closes it as Cancel would.
+  get visible()  { return this._active; }
+  set visible(v) { if (v) this.show(); else this.hide(); }
+
   add(control) {
+    if (!(control instanceof ProControl)) return control;
+    if (control._parentPanel && control._parentPanel !== this) control._parentPanel._removeChild(control);
     control._detach();
     control._parentPanel = this;
     this._children.push(control);
+    _pcLinkName(this, control);
     return control;
   }
 
+  remove(child) {
+    if (child === undefined) return this.destroy();
+    this._removeChild(child);
+    return child;
+  }
+
+  _removeChild(child) {
+    const i = this._children.indexOf(child);
+    if (i === -1) return;
+    this._children.splice(i, 1);
+    _pcUnlinkName(this, child);
+    child._parentPanel = null;
+  }
+
+  get values()  { return this._collectValues(); }
+  set values(v) { _pcSetValues(this, v); }
+  get value()   { return this._collectValues(); }
+  set value(v)  { if (v && typeof v === 'object') _pcSetValues(this, v); }
+
+  // Open the modal and return it. The modal can be awaited: await modal.show()
+  // gives { name: value } when Save is clicked, or null on Cancel.
   show(opts = {}) {
-    if (this._active) return Promise.resolve(null);
+    if (this._active) return this;
     if (opts.label  !== undefined) this.label  = opts.label;
     if (opts.width  !== undefined) this.width  = opts.width;
     if (opts.x      !== undefined) { this.x = opts.x; }
@@ -8141,8 +9212,18 @@ class ModalPanel extends ProControl {
     this._active = true;
     _activeModal = this;
     this._placeChildren();
-    return new Promise(resolve => { this._resolve = resolve; });
+    this._result = new Promise(resolve => { this._resolve = resolve; });
+    return this;
   }
+
+  hide() {
+    if (this._active) this._close(null);
+    return this;
+  }
+
+  then(onSaved, onFailed) { return this._result.then(onSaved, onFailed); }
+  catch(onFailed)         { return this._result.catch(onFailed); }
+  finally(onDone)         { return this._result.finally(onDone); }
 
   _close(values) {
     this._active = false;
@@ -8150,6 +9231,13 @@ class ModalPanel extends ProControl {
     const res = this._resolve;
     this._resolve = null;
     if (res) res(values);
+  }
+
+  destroy() {
+    this.hide();
+    for (const c of [...this._children]) { c._parentPanel = null; c.destroy(); }
+    this._children = [];
+    super.destroy();
   }
 
   _totalContentH() {
@@ -8205,27 +9293,11 @@ class ModalPanel extends ProControl {
   _collectValues() {
     const result = {};
     for (const c of this._children) {
-      const val = this._controlValue(c);
-      if (val === undefined) continue;
-      result[c.name] = val;
+      if (!_pcHasValue(c)) continue;
+      const v = c.value;
+      if (v !== undefined) result[c.name] = v;
     }
     return result;
-  }
-
-  _controlValue(c) {
-    if (c instanceof Markup || c instanceof Menu || c instanceof Panel ||
-        c instanceof VUMeter || c instanceof LEDMeter || c instanceof ADSRDisplay)
-      return undefined;
-    if (c instanceof RangeSlider) return { low: c.valueLow, high: c.valueHigh };
-    if (c instanceof XYPad)       return { x: c.valueX, y: c.valueY };
-    if (c instanceof TagSelector) return [...c.selected];
-    if (c instanceof MultiSlider || c instanceof MultiDial || c instanceof GridPad)
-      return c.values;
-    if (c instanceof Switch)         return c.states?.[c.state] ?? c.state;
-    if (c instanceof Selector)       return c.options?.[c.state] ?? c.state;
-    if (c instanceof SliderSelector) return c.options?.[c.state] ?? c.state;
-    if (c instanceof IconButton)     return c.state;
-    return c.value ?? null;
   }
 
   draw() {
@@ -8320,10 +9392,14 @@ class ModalPanel extends ProControl {
     const my = typeof mouseY !== 'undefined' ? mouseY : 0;
     const btns = this._btnRects();
     if (this._inRect(mx, my, btns.save)) {
-      this._close(this._collectValues());
+      const values = this._collectValues();
+      this._emit('button', 0, 'Save', this);
+      this._emit('submit', values, this);
+      this._close(values);
       return;
     }
     if (this._inRect(mx, my, btns.cancel)) {
+      this._emit('button', 1, 'Cancel', this);
       this._close(null);
       return;
     }
@@ -8341,6 +9417,19 @@ window.ModalPanel = ModalPanel;
 // ─── ConsolePanel ─────────────────────────────────────────────────────────────
 
 class ConsolePanel extends ProControl {
+  static inValues = false;
+  static events = {};
+  static properties = {
+    ...ProControl.properties,
+    label:       { ...ProControl.properties.label, def: 'Console' },
+    width:       { kind: 'number', label: 'Width',  def: null, help: 'Defaults to the canvas width.' },
+    height:      { kind: 'number', label: 'Height', def: 90 },
+    ..._PC_P_WINDOW,
+    resizable:   { ..._PC_P_WINDOW.resizable, def: true },
+    maxMessages: { kind: 'number', label: 'Max messages', def: 100 },
+    timestamps:  { kind: 'bool',   label: 'Timestamps',   def: true },
+  };
+
   constructor(opts = {}) {
     super(Object.assign({ min: 0, max: 1, value: 0, x: 0, y: 0 }, opts));
     this.width       = opts.width       ?? (typeof width !== 'undefined' ? width : 400);
@@ -8437,8 +9526,8 @@ class ConsolePanel extends ProControl {
 
   get messages() { return [...this._msgs]; }
 
-  remove() {
-    super.remove();
+  destroy() {
+    super.destroy();
     for (const [m, fn] of Object.entries(this._originals)) console[m] = fn;
     window.removeEventListener('error', this._onErr);
     window.removeEventListener('unhandledrejection', this._onRej);
@@ -8936,6 +10025,24 @@ function _fmtTime(s) {
 }
 
 class TimeGraphPanel extends ProControl {
+  static inValues = false;
+  static events = {};
+  static properties = {
+    ...ProControl.properties,
+    label:       { ...ProControl.properties.label, def: 'Time Graph' },
+    ..._PC_P_SIZE(360, 200),
+    ..._PC_P_WINDOW,
+    resizable:   { ..._PC_P_WINDOW.resizable, def: true },
+    min:         { kind: 'number', label: 'Y min', def: null, help: 'Leave empty to fit the data.' },
+    max:         { kind: 'number', label: 'Y max', def: null, help: 'Leave empty to fit the data.' },
+    maxSamples:  { kind: 'number', label: 'Samples kept', def: 200 },
+    autoAdjustY: { kind: 'bool',   label: 'Auto-adjust Y', def: true },
+    lineWidth:   { kind: 'number', label: 'Line width', def: 1.5 },
+    grid:        { kind: 'bool',   label: 'Grid',   def: true },
+    legend:      { kind: 'bool',   label: 'Legend', def: true },
+    axisLabels:  { kind: 'bool',   label: 'Axis labels', def: true },
+  };
+
   constructor(opts = {}) {
     super(Object.assign({ min: 0, max: 1, value: 0 }, opts));
     this.width       = opts.width       ?? 360;
@@ -9548,6 +10655,21 @@ class TimeGraphPanel extends ProControl {
 window.TimeGraphPanel = TimeGraphPanel;
 // ListView - scrollable list of strings with row selection
 class ListView extends ProControl {
+  static inValues = false;
+  static events = {
+    press:   { label: 'When a row is pressed', args: _PC_VALUE_ARGS, help: 'Fires with { item, index } when the person presses a row.' },
+    change:  { label: 'When the selection changes', args: _PC_VALUE_ARGS, help: 'Fires with { item, index } when a different row is selected.' },
+    select:  { label: 'When a row is clicked', args: _PC_VALUE_ARGS, help: 'Fires with { item, index } on every row click, even the same row again.' },
+    release: _PC_EV.release,
+  };
+  static properties = {
+    ...ProControl.properties,
+    ..._PC_P_SIZE(280, 200),
+    items:    { kind: 'text',   label: 'Items', def: [], list: true },
+    fontSize: { kind: 'number', label: 'Font size', def: 12 },
+    padding:  { kind: 'number', label: 'Padding',   def: 8 },
+  };
+
   constructor(opts = {}) {
     super(Object.assign({ min: 0, max: 1, value: 0, x: 0, y: 0 }, opts));
     this.width       = opts.width       ?? 280;
@@ -9560,7 +10682,6 @@ class ListView extends ProControl {
     this._selectedIdx = -1;
     this._hoverIdx   = -1;
     this._hovered    = false;
-    this.onSelect    = opts.onSelect ?? null;
     this._items      = [];
     this.items       = opts.items ?? [];
   }
@@ -9576,7 +10697,6 @@ class ListView extends ProControl {
       fontSize: this.fontSize,
       padding:  this.padding,
       items:    [...this._items],
-      onSelect: this.onSelect,
     };
   }
 
@@ -9666,7 +10786,7 @@ class ListView extends ProControl {
       pop();
     }
 
-    if (this.disabled) this._drawDisabled(x, y, w, h);
+    if (this._isDisabled()) this._drawDisabled(x, y, w, h);
   }
 
   mouseMoved() {
@@ -9687,16 +10807,36 @@ class ListView extends ProControl {
     if (!this._hovered) return;
     const my = this._my();
     const i = Math.floor((my - this.y - this.padding / 2 + this._scrollY) / this._rowH);
-    if (i >= 0 && i < this._items.length) {
-      this._selectedIdx = i;
-      if (this.onSelect) this.onSelect({item: this._items[i], index: i}, this);
-    }
+    if (i >= 0 && i < this._items.length) this._selectRow(i);
+  }
+
+  // value is the selected row, { item, index }, or null. Set it with a row
+  // index or an item.
+  get value() {
+    const i = this._selectedIdx;
+    return i >= 0 && i < this._items.length ? { item: this._items[i], index: i } : null;
+  }
+  set value(v) {
+    if (v === null || v === undefined) { this._selectedIdx = -1; return; }
+    const i = _pcIndexOrWarn(this, this._items, typeof v === 'object' && 'index' in v ? v.index : v, 'item');
+    if (i !== null) this._selectedIdx = i;
+  }
+
+  _selectRow(i) {
+    const changed = i !== this._selectedIdx;
+    this._selectedIdx = i;
+    this._pressedHere = true;
+    this._firePress();
+    if (changed) this._fireChange();
+    this._emit('select', this.value, this);
   }
 
   mouseReleased() {
-    if (this._selectedIdx >= 0 && this.onRelease) {
-      this.onRelease({item: this._items[this._selectedIdx], index: this._selectedIdx}, this);
-    }
+    this._dragVSB = false;
+    this._dragHSB = false;
+    if (!this._pressedHere) return;
+    this._pressedHere = false;
+    this._fireRelease();
   }
 
   mouseWheel(e) {
@@ -9710,6 +10850,16 @@ class ListView extends ProControl {
 
 // GridView - scrollable table with static header and column auto-sizing
 class GridView extends ProControl {
+  static inValues = false;
+  static events = ListView.events;
+  static properties = {
+    ...ProControl.properties,
+    ..._PC_P_SIZE(400, 220),
+    items:    { kind: 'text',   label: 'Rows', def: [], json: true, help: 'A list of objects; their keys become the columns.' },
+    fontSize: { kind: 'number', label: 'Font size', def: 12 },
+    padding:  { kind: 'number', label: 'Padding',   def: 8 },
+  };
+
   constructor(opts = {}) {
     super(Object.assign({ min: 0, max: 1, value: 0, x: 0, y: 0 }, opts));
     this.width       = opts.width       ?? 400;
@@ -9731,7 +10881,6 @@ class GridView extends ProControl {
     this._dragVSB    = false;
     this._dragHSB    = false;
     this._dragRef    = null;
-    this.onSelect    = opts.onSelect ?? null;
     this.items       = opts.items ?? [];
   }
 
@@ -9746,7 +10895,6 @@ class GridView extends ProControl {
       fontSize: this.fontSize,
       padding:  this.padding,
       items:    this._items.map(row => ({...row})),
-      onSelect: this.onSelect,
     };
   }
 
@@ -9951,7 +11099,7 @@ class GridView extends ProControl {
       pop();
     }
 
-    if (this.disabled) this._drawDisabled(x, y, w, h);
+    if (this._isDisabled()) this._drawDisabled(x, y, w, h);
   }
 
   mouseMoved() {
@@ -10025,19 +11173,37 @@ class GridView extends ProControl {
     // Check row click
     if (my >= bodyY) {
       const i = Math.floor((my - bodyY - this.padding / 2 + this._scrollY) / this._rowH);
-      if (i >= 0 && i < this._items.length) {
-        this._selectedIdx = i;
-        if (this.onSelect) this.onSelect({item: this._items[i], index: i}, this);
-      }
+      if (i >= 0 && i < this._items.length) this._selectRow(i);
     }
+  }
+
+  // value is the selected row, { item, index }, or null. Set it with a row
+  // index or an item.
+  get value() {
+    const i = this._selectedIdx;
+    return i >= 0 && i < this._items.length ? { item: this._items[i], index: i } : null;
+  }
+  set value(v) {
+    if (v === null || v === undefined) { this._selectedIdx = -1; return; }
+    const i = _pcIndexOrWarn(this, this._items, typeof v === 'object' && 'index' in v ? v.index : v, 'item');
+    if (i !== null) this._selectedIdx = i;
+  }
+
+  _selectRow(i) {
+    const changed = i !== this._selectedIdx;
+    this._selectedIdx = i;
+    this._pressedHere = true;
+    this._firePress();
+    if (changed) this._fireChange();
+    this._emit('select', this.value, this);
   }
 
   mouseReleased() {
     this._dragVSB = false;
     this._dragHSB = false;
-    if (this._selectedIdx >= 0 && this.onRelease) {
-      this.onRelease({item: this._items[this._selectedIdx], index: this._selectedIdx}, this);
-    }
+    if (!this._pressedHere) return;
+    this._pressedHere = false;
+    this._fireRelease();
   }
 
   mouseWheel(e) {
@@ -10052,6 +11218,25 @@ class GridView extends ProControl {
 
 // HeatMapView - multidimensional heatmap with drill-down navigation
 class HeatMapView extends ProControl {
+  static inValues = false;
+  static events = {
+    press:   { label: 'When a cell is pressed', args: _PC_VALUE_ARGS, help: 'Fires with { path, value, items } when the person presses a cell at the deepest level.' },
+    change:  { label: 'When the selection changes', args: _PC_VALUE_ARGS, help: 'Fires with { path, value, items } when a different cell is selected.' },
+    select:  { label: 'When a cell is clicked', args: _PC_VALUE_ARGS, help: 'Fires with { path, value, items } on every cell click at the deepest level.' },
+    release: _PC_EV.release,
+  };
+  static properties = {
+    ...ProControl.properties,
+    ..._PC_P_SIZE(400, 280),
+    items:       { kind: 'text',   label: 'Rows', def: [], json: true },
+    fields:      { kind: 'text',   label: 'Drill-down fields', def: [], list: true },
+    areaMetric:  { kind: 'text',   label: 'Area field',  def: null },
+    colorMetric: { kind: 'text',   label: 'Color field', def: null },
+    colorRange:  { kind: 'text',   label: 'Color range', def: null, list: true, help: 'Colors from low to high, such as red gray green.' },
+    fontSize:    { kind: 'number', label: 'Font size', def: 12 },
+    padding:     { kind: 'number', label: 'Padding',   def: 8 },
+  };
+
   constructor(opts = {}) {
     super(Object.assign({ min: 0, max: 1, value: 0, x: 0, y: 0 }, opts));
     this.width       = opts.width       ?? 400;
@@ -10062,7 +11247,6 @@ class HeatMapView extends ProControl {
     this.areaMetric  = opts.areaMetric  ?? opts.valueField ?? null;  // backwards compat
     this.colorMetric = opts.colorMetric ?? null;
     this.colorRange  = opts.colorRange  ?? null;  // e.g. ['red','gray','green']
-    this.onSelect    = opts.onSelect    ?? null;
 
     this._items      = [];
     this._drillPath  = [];  // [{field, value}, ...]
@@ -10091,7 +11275,6 @@ class HeatMapView extends ProControl {
       colorMetric: this.colorMetric,
       colorRange:  this.colorRange ? [...this.colorRange] : null,
       items:       this._items.map(row => ({...row})),
-      onSelect:    this.onSelect,
     };
   }
 
@@ -10307,7 +11490,7 @@ class HeatMapView extends ProControl {
 
     gc.restore();
 
-    if (this.disabled) this._drawDisabled(x, y, w, h);
+    if (this._isDisabled()) this._drawDisabled(x, y, w, h);
   }
 
   _drawBreadcrumb(gc) {
@@ -10559,12 +11742,12 @@ class HeatMapView extends ProControl {
     if (cellIdx >= 0) {
       if (this._isAtLeaf()) {
         // At leaf: select and fire callback
+        const changed = cellIdx !== this._selectedIdx;
         this._selectedIdx = cellIdx;
-        if (this.onSelect) {
-          const cell = this._cells[cellIdx];
-          const path = this._drillPath.map(p => p.value);
-          this.onSelect({ path, value: cell.value, items: cell.rawItems }, this);
-        }
+        this._pressedHere = true;
+        this._firePress();
+        if (changed) this._fireChange();
+        this._emit('select', this.value, this);
       } else {
         // Not at leaf: drill down
         this._drillDown(cellIdx);
@@ -10572,8 +11755,22 @@ class HeatMapView extends ProControl {
     }
   }
 
+  // value is the selected cell, { path, value, items }, or null.
+  get value() {
+    if (!this._isAtLeaf?.() || this._selectedIdx < 0) return null;
+    const cell = this._cells?.[this._selectedIdx];
+    if (!cell) return null;
+    return { path: this._drillPath.map(p => p.value), value: cell.value, items: cell.rawItems };
+  }
+  set value(v) {
+    if (v === null || v === undefined) this._selectedIdx = -1;
+    else if (typeof v === 'number') this._selectedIdx = v;
+  }
+
   mouseReleased() {
-    // Could fire onRelease here if needed in future
+    if (!this._pressedHere) return;
+    this._pressedHere = false;
+    this._fireRelease();
   }
 
   mouseWheel(e) {
@@ -10587,15 +11784,33 @@ const _PIANO_NOTE_MAP = { C: 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4, F: 5
 const _PIANO_NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const _WHITE_SEMITONES = new Set([0, 2, 4, 5, 7, 9, 11]);
 
+// value is the last key played: { note, midi, freq, octave, state }, where
+// state is 'on' while held and 'off' after; null before the first key.
+// Events: press and change ('on') on mouse down, change ('off') and release
+// on mouse up, hover ('highlight' / 'off') as the mouse moves over keys.
 class PianoPad extends ProControl {
+  static events = {
+    press:   { label: 'When a key is pressed', args: _PC_VALUE_ARGS, help: 'Fires with { note, midi, freq, octave, state: \'on\' }.' },
+    change:  { label: 'When a key goes down or up', args: _PC_VALUE_ARGS, help: 'Fires with state \'on\' when a key is pressed and \'off\' when it is let go.' },
+    release: { label: 'When a key is let go', args: _PC_VALUE_ARGS, help: 'Fires with state \'off\'.' },
+    hover:   { label: 'When the mouse moves over keys', args: _PC_VALUE_ARGS, help: 'Fires with state \'highlight\' on entering a key and \'off\' on leaving it.' },
+  };
+  static properties = {
+    ...ProControl.properties,
+    ..._PC_P_SIZE(500, 120),
+    firstNote:        { kind: 'text',   label: 'First note', def: 'C4' },
+    noteCount:        { kind: 'number', label: 'Keys',       def: 25 },
+    highlightedNotes: { kind: 'text',   label: 'Highlighted notes', def: [], list: true },
+    fontSize:         { kind: 'number', label: 'Font size', def: 12 },
+    padding:          { kind: 'number', label: 'Padding',   def: 8 },
+  };
+
   constructor(opts = {}) {
-    super(Object.assign({ min: 0, max: 1, value: 0, x: 0, y: 0 }, opts));
+    super(Object.assign({ x: 0, y: 0 }, opts, { value: null }));
     this.width = opts.width ?? 500;
     this.height = opts.height ?? 120;
     this.fontSize = opts.fontSize ?? 12;
     this.padding = opts.padding ?? 8;
-    this.onChange = opts.onChange ?? null;
-    this.onRelease = opts.onRelease ?? null;
 
     this._firstMidi = this._parseNote(opts.firstNote ?? 'C4');
     this._noteCount = opts.noteCount ?? 25;
@@ -10704,6 +11919,7 @@ class PianoPad extends ProControl {
     }
   }
 
+  get highlightedNotes() { return Array.from(this._highlightSet).map(m => this._midiToNote(m)); }
   set highlightedNotes(arr) {
     this._highlightSet.clear();
     arr.forEach(noteStr => {
@@ -10781,7 +11997,7 @@ class PianoPad extends ProControl {
 
     gc.restore();
 
-    if (this.disabled) this._drawDisabled(x, y, w, h);
+    if (this._isDisabled()) this._drawDisabled(x, y, w, h);
   }
 
   _hitKey(mx, my) {
@@ -10815,28 +12031,15 @@ class PianoPad extends ProControl {
       this._hoveredMidi = null;
     }
 
-    // Fire onChange when hover state changes
-    if (prevHovered !== this._hoveredMidi) {
-      if (this._hoveredMidi !== null && this.onChange) {
-        const midi = this._hoveredMidi;
-        this.onChange({
-          note: this._midiToNote(midi),
-          midi,
-          freq: this._midiToFreq(midi),
-          octave: Math.floor(midi / 12) - 1,
-          state: 'highlight'
-        }, this);
-      } else if (prevHovered !== null && this.onChange) {
-        const midi = prevHovered;
-        this.onChange({
-          note: this._midiToNote(midi),
-          midi,
-          freq: this._midiToFreq(midi),
-          octave: Math.floor(midi / 12) - 1,
-          state: 'off'
-        }, this);
-      }
+    if (prevHovered !== this._hoveredMidi && !this._isDisabled()) {
+      if (this._hoveredMidi !== null)  this._emit('hover', this._noteInfo(this._hoveredMidi, 'highlight'), this);
+      else if (prevHovered !== null)   this._emit('hover', this._noteInfo(prevHovered, 'off'), this);
     }
+  }
+
+  _noteInfo(midi, state) {
+    return { note: this._midiToNote(midi), midi, freq: this._midiToFreq(midi),
+             octave: Math.floor(midi / 12) - 1, state };
   }
 
   mousePressed() {
@@ -10849,38 +12052,18 @@ class PianoPad extends ProControl {
     // Clear hover when pressing
     this._hoveredMidi = null;
     this._pressedMidi = midi;
-
-    this._fireChange({
-      note: this._midiToNote(midi),
-      midi,
-      freq: this._midiToFreq(midi),
-      octave: Math.floor(midi / 12) - 1,
-      state: 'on'
-    });
+    this._value = this._noteInfo(midi, 'on');
+    this._firePress();
+    this._fireChange();
   }
 
   mouseReleased() {
     if (this._pressedMidi !== null) {
       const midi = this._pressedMidi;
       this._pressedMidi = null;
-
-      this._fireChange({
-        note: this._midiToNote(midi),
-        midi,
-        freq: this._midiToFreq(midi),
-        octave: Math.floor(midi / 12) - 1,
-        state: 'off'
-      });
-
-      if (this.onRelease) {
-        this.onRelease({
-          note: this._midiToNote(midi),
-          midi,
-          freq: this._midiToFreq(midi),
-          octave: Math.floor(midi / 12) - 1,
-          state: 'off'
-        }, this);
-      }
+      this._value = this._noteInfo(midi, 'off');
+      this._fireChange();
+      this._fireRelease();
     }
   }
 
@@ -10901,8 +12084,6 @@ class PianoPad extends ProControl {
       firstNote: this._midiToNote(this._firstMidi),
       noteCount: this._noteCount,
       highlightedNotes: Array.from(this._highlightSet).map(m => this._midiToNote(m)),
-      onChange: this.onChange,
-      onRelease: this.onRelease
     };
   }
 }
@@ -10911,3 +12092,142 @@ window.ListView = ListView;
 window.GridView = GridView;
 window.HeatMapView = HeatMapView;
 window.PianoPad = PianoPad;
+
+// ─── Guards ──────────────────────────────────────────────────────────────────
+// Every class's own draw and mouse methods skip hidden and destroyed controls,
+// and ignore input while disabled (see _pcGuard).
+
+const _PC_CLASSES = {
+  AnalogSlider, Dial, Switch, VUMeter, XYPad, VUDial, LEDMeter, ADSRDisplay,
+  LFO, Selector, MultiSlider, MultiDial, GridPad, TagSelector, SliderSelector,
+  RangeSlider, Panel, Bevel, MessageDialog, InputDialog, IconButton, Menu,
+  PopupMenu, Markup, StatusPanel, ModalPanel, ConsolePanel, TimeGraphPanel,
+  ListView, GridView, HeatMapView, PianoPad,
+};
+for (const cls of [ProControl, ...Object.values(_PC_CLASSES)]) _pcGuard(cls);
+
+// ─── loadPanel ───────────────────────────────────────────────────────────────
+// loadPanel(data) builds a Panel from an interface description:
+//   { width, height, label?, x?, y?, elements: [{ type, name, x, y, width?,
+//     height?, ...options, disabled?, hidden?,
+//     events?: [{ on: 'change', call: 'fnName' }] }] }
+// loadPanel('name') reads ProControls.panels['name'] first (synchronously);
+// otherwise it fetches interfaces/name.interface.json and returns a promise,
+// so `await loadPanel('name')` works either way. Angles in files are degrees.
+
+const _pcPanelFiles = {};
+
+function _pcPanelPath(name) { return `interfaces/${name}.interface.json`; }
+
+function _pcParsePanel(text, where) {
+  if (typeof text !== 'string') return text;
+  try { return JSON.parse(text); }
+  catch (e) {
+    _pcError(`the interface ${where} is not valid JSON (${e.message}). Check the file for a missing comma or bracket.`, `json:${where}`, e);
+    return null;
+  }
+}
+
+function _pcCallByName(fnName, event, where) {
+  return function (...args) {
+    const inst = _pcInstance();
+    const fn = (typeof window !== 'undefined' && typeof window[fnName] === 'function') ? window[fnName]
+             : (inst && typeof inst[fnName] === 'function') ? inst[fnName].bind(inst) : null;
+    if (!fn) {
+      _pcWarn(`${where} calls '${fnName}' on ${event}, but the sketch has no function with that name. Define function ${fnName}(value, control) { … } in your sketch.`,
+        `call:${fnName}`);
+      return;
+    }
+    return fn.apply(this, args);
+  };
+}
+
+function _pcBuildPanel(data, where) {
+  if (!data || typeof data !== 'object') {
+    _pcWarn(`loadPanel() needs an interface object or a file name, such as loadPanel('mixer'). Got ${data === null ? 'null' : typeof data}.`, 'loadpanel-arg');
+    return null;
+  }
+  const panel = new Panel({
+    x: data.x ?? 0, y: data.y ?? 0,
+    width: data.width ?? 300, height: data.height ?? 200,
+    label: data.label, name: data.name,
+  });
+  const toMode = deg => _pcIsDegrees() ? deg : deg * Math.PI / 180;
+  for (const el of data.elements ?? []) {
+    if (!el || typeof el !== 'object') continue;
+    const cls = _PC_CLASSES[el.type];
+    if (!cls) {
+      const near = _pcSuggest(String(el.type), Object.keys(_PC_CLASSES));
+      _pcWarn(`the interface ${where} has an element of type '${el.type}', which ProControls doesn't know, so it was skipped.${near ? ` Did you mean '${near}'?` : ' Use a ProControls class name, such as AnalogSlider.'}`,
+        `loadtype:${el.type}`);
+      continue;
+    }
+    const { type, events, hidden, ...opts } = el;
+    for (const [k, p] of Object.entries(cls.properties ?? {})) {
+      if (p.kind === 'angle' && typeof opts[k] === 'number') opts[k] = toMode(opts[k]);
+    }
+    if (hidden) opts.visible = false;
+    let ctrl;
+    try { ctrl = new cls(opts); }
+    catch (e) {
+      _pcError(`the ${type} '${el.name ?? ''}' in ${where} could not be made (${e.message}), so it was skipped. Check its options.`, `loadmake:${where}:${el.name}`, e);
+      continue;
+    }
+    panel.add(ctrl);
+    for (const ev of events ?? []) {
+      if (!ev || !ev.on || !ev.call) continue;
+      ctrl.on(ev.on, _pcCallByName(ev.call, ev.on, `${_pcWho(ctrl)} in ${where}`));
+    }
+  }
+  return panel;
+}
+
+function loadPanel(data) {
+  if (typeof data !== 'string') return _pcBuildPanel(data, 'passed to loadPanel()');
+  const name = data.replace(/\.interface\.json$/, '').replace(/^interfaces\//, '');
+  const path = _pcPanelPath(name);
+  for (const key of [data, name, path]) {
+    if (_pcPanelFiles[key] !== undefined) return _pcBuildPanel(_pcParsePanel(_pcPanelFiles[key], `'${name}'`), `'${name}'`);
+  }
+  if (typeof fetch !== 'function') {
+    _pcWarn(`loadPanel('${name}') could not fetch ${path} here. Put the file's text in ProControls.panels['${name}'] first.`, `nofetch:${name}`);
+    return Promise.resolve(null);
+  }
+  return fetch(path)
+    .then(r => {
+      if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
+      return r.text();
+    })
+    .then(text => _pcBuildPanel(_pcParsePanel(text, `'${name}'`), `'${name}'`))
+    .catch(e => {
+      _pcWarn(`loadPanel('${name}') could not read ${path} (${e.message}). Check that the file exists next to your sketch, in a folder called interfaces.`, `fetch:${name}`);
+      return null;
+    });
+}
+
+// ─── ProControls namespace ───────────────────────────────────────────────────
+// The main way in: ProControls.style, .background(), .draw(), .reset(),
+// .panels and .loadPanel(). The older globals (ControlStyle,
+// proControlBackground, proControlReset) keep working as aliases.
+
+const ProControls = {
+  version: '0.9.0',
+  get style() { return ControlStyle; },
+  set style(v) {
+    if (!(v in ProControlThemes)) {
+      _pcWarn(`there is no style '${v}', so the style was not changed. Use one of: ${Object.keys(ProControlThemes).join(', ')}.`, `style:${v}`);
+      return;
+    }
+    ControlStyle = v;
+  },
+  themes: ProControlThemes,
+  classes: _PC_CLASSES,
+  panels: _pcPanelFiles,
+  background: proControlBackground,
+  draw: _pcDrawAll,
+  reset: proControlReset,
+  loadPanel,
+};
+
+window.ProControls = ProControls;
+window.loadPanel = loadPanel;

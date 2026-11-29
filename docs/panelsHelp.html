@@ -779,6 +779,7 @@
       <a href="advancedHelp.html#themes">Themes &amp; Styles</a>
       <a href="advancedHelp.html#events">Events</a>
       <a href="advancedHelp.html#lfo">LFO</a>
+      <a href="upgrading.html">Upgrading to 0.9</a>
     </div>
   </div>
   <span class="sep">·</span>
@@ -834,6 +835,7 @@
   <!-- TOC -->
   <div class="toc">
     <a href="#panel">Panel</a>
+    <a href="#loadPanel">loadPanel</a>
     <a href="#modalPanel">ModalPanel</a>
     <a href="#bevel">Bevel</a>
     <a href="#messageDialog">MessageDialog</a>
@@ -845,6 +847,9 @@
   <section id="panel">
     <h2>Panel <span class="tag ext">Container</span></h2>
     <p class="desc">A clipping container that groups ProControls into a positioned, optionally scrollable surface. Controls added with <code>.add()</code> are positioned relative to the panel's top-left corner — a slider at <code>(10, 10)</code> appears 10px from the panel edge, not the canvas edge. When child controls extend beyond the panel bounds, thin scrollbars appear automatically; the scroll wheel pans the view when no child control is hovered.</p>
+    <p class="desc">Once a control is added, you can reach it by name (<code>panel.freq</code>) or by position (<code>panel[0]</code>). <code>panel.values</code> reads and writes every value at once, and <code>panel.on('change', fn)</code> hears every child.</p>
+
+    <div class="sig">new Panel(opts)</div>
 
     <h3>Constructor options</h3>
     <div class="table-wrap">
@@ -854,15 +859,30 @@
           <tr><td>x, y</td><td>number</td><td>20, 20</td><td>Panel top-left position on the canvas.</td></tr>
           <tr><td>width</td><td>number</td><td>300</td><td>Panel width in pixels.</td></tr>
           <tr><td>height</td><td>number</td><td>200</td><td>Panel height in pixels.</td></tr>
-          <tr><td>visible</td><td>boolean</td><td>true</td><td>Initial visibility. Set <code>panel.visible = false</code> to hide the panel and suppress all child events.</td></tr>
+          <tr><td>visible</td><td>boolean</td><td>true</td><td>Set <code>false</code> to start hidden. A hidden panel and its children do not draw or respond.</td></tr>
+          <tr><td>disabled</td><td>boolean</td><td>false</td><td>Set <code>true</code> to start disabled. The panel is drawn dimmed and every child acts disabled.</td></tr>
+          <tr><td>name</td><td>string</td><td>from label</td><td>Name of the panel itself. Defaults to the label in lowerCamel (<code>'SYNTH'</code> → <code>synth</code>).</td></tr>
           <tr><td>label</td><td>string</td><td>''</td><td>Title shown in a bar at the top of the panel. When set, the scrollable content area starts below the bar and a minimize/maximize button appears on the right side of the bar. No title bar is shown when empty.</td></tr>
           <tr><td>minimized</td><td>boolean</td><td>false</td><td>Initial minimized state. When <code>true</code> the panel starts collapsed to just the title bar.</td></tr>
           <tr><td>minimizable</td><td>boolean</td><td>true</td><td>When <code>false</code> the <strong>−/+</strong> toggle button is hidden and the panel cannot be collapsed.</td></tr>
           <tr><td>movable</td><td>boolean</td><td>true</td><td>When <code>false</code> dragging the title bar does not reposition the panel.</td></tr>
           <tr><td>resizable</td><td>boolean</td><td>false</td><td>When <code>true</code> a resize grip appears in the bottom-right corner; drag it to change the panel's <code>width</code> and <code>height</code> at runtime.</td></tr>
-          <tr><td>onChange</td><td>function</td><td>null</td><td><code>onChange({ fieldName: value, … }[, panel])</code> — called with a snapshot of all child values whenever any child changes. See <em>onChange / values</em> below.</td></tr>
-          <tr><td>onRelease</td><td>function</td><td>null</td><td><code>onRelease({ fieldName: value, … }[, panel])</code> — called with the same snapshot on release.</td></tr>
+          <tr><td>onChange</td><td>function</td><td>null</td><td>Shortcut for <code>panel.on('change', fn)</code>. <code>fn(value, control)</code> gets the value of the child that changed, and that child. See <em>Events and values</em> below.</td></tr>
+          <tr><td>onRelease</td><td>function</td><td>null</td><td>Shortcut for <code>panel.on('release', fn)</code>. Same arguments.</td></tr>
+          <tr><td>onPress</td><td>function</td><td>null</td><td>Shortcut for <code>panel.on('press', fn)</code>. Same arguments.</td></tr>
           <tr><td>theme</td><td>object</td><td>{}</td><td>Partial theme override. See <a href="#themes">Themes</a>.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Events</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Event</th><th>Arguments</th><th>When</th></tr></thead>
+        <tbody>
+          <tr><td><code>change</code></td><td><code>(value, control)</code></td><td>Any child changes. <code>value</code> is that child's value and <code>control</code> is the child.</td></tr>
+          <tr><td><code>release</code></td><td><code>(value, control)</code></td><td>The person lets go of any child.</td></tr>
+          <tr><td><code>press</code></td><td><code>(value, control)</code></td><td>The person presses a button or pad in the panel (Switch, IconButton, GridPad, …).</td></tr>
         </tbody>
       </table>
     </div>
@@ -872,11 +892,20 @@
       <table>
         <thead><tr><th>Name</th><th>Description</th></tr></thead>
         <tbody>
-          <tr><td><code>.add(control)</code></td><td>Attach a ProControl to the panel. The control is removed from the global registry and managed by the panel from that point on. Returns the <code>control</code> so you can capture it: <code>const s = pnl.add(new AnalogSlider(…))</code>.</td></tr>
-          <tr><td><code>.onChange</code></td><td>Callback fired as <code>onChange(snapshot[, panel])</code> whenever any child changes. Can be set at construction or assigned later.</td></tr>
-          <tr><td><code>.onRelease</code></td><td>Callback fired as <code>onRelease(snapshot[, panel])</code> when the user releases any child control. Can be set at construction or assigned later.</td></tr>
-          <tr><td><code>.values</code></td><td>Read-only getter. Returns a fresh <code>{ fieldName: value, … }</code> snapshot of every child control's current value — same object shape as the <code>onChange</code> and <code>onRelease</code> arguments. Useful for polling the panel state without setting up a callback.</td></tr>
-          <tr><td><code>.visible</code></td><td>Get/set panel visibility. When set to <code>false</code> the panel and all children stop drawing and receiving events.</td></tr>
+          <tr><td><code>.add(control)</code></td><td>Puts a control in the panel. The panel draws it and passes it mouse events from then on. Returns the <code>control</code> so you can keep it: <code>const s = pnl.add(new AnalogSlider(…))</code>. A control that is already in another panel moves to this one.</td></tr>
+          <tr><td><code>panel.<em>name</em></code></td><td>The child with that name, such as <code>panel.freq</code>. Works after <code>add()</code>.</td></tr>
+          <tr><td><code>panel[i]</code></td><td>The i-th child, in the order they were added. <code>panel[i] = control</code> puts a control in slot <code>i</code>. See <em>Members by index</em>.</td></tr>
+          <tr><td><code>.values</code></td><td><code>{ name: value, … }</code> for every child that has a value. Writable: <code>panel.values = { freq: 440 }</code> sets only the names listed and fires no events.</td></tr>
+          <tr><td><code>.set(name, value)</code><br><code>.set({ name: value })</code></td><td>The same as writing <code>values</code>. Fires no events. Returns the panel.</td></tr>
+          <tr><td><code>.remove(child)</code></td><td>Takes a child out of the panel <em>without</em> destroying it. You can add it to a panel again later. Returns the child.</td></tr>
+          <tr><td><code>.destroy()</code></td><td>Destroys the panel and every control in it. <code>panel.remove()</code> with no argument is the same.</td></tr>
+          <tr><td><code>.on(event, fn)</code></td><td>Adds a handler for <code>'change'</code>, <code>'release'</code> or <code>'press'</code>. You can add several. Returns the panel.</td></tr>
+          <tr><td><code>.off(event, [fn])</code></td><td>Removes one handler, or every handler for that event when <code>fn</code> is left out.</td></tr>
+          <tr><td><code>.once(event, fn)</code></td><td>Like <code>on()</code>, but the handler runs only the first time.</td></tr>
+          <tr><td><code>.visible</code></td><td>Get/set. When <code>false</code> the panel and all children stop drawing and receiving events.</td></tr>
+          <tr><td><code>.show()</code> / <code>.hide()</code></td><td>Set <code>visible</code> to <code>true</code> / <code>false</code>. Return the panel, so they can be chained.</td></tr>
+          <tr><td><code>.disabled</code></td><td>Get/set. A disabled panel is drawn dimmed, and its children act disabled: they ignore the mouse and fire no events. Each child keeps its own <code>disabled</code> setting.</td></tr>
+          <tr><td><code>.panel</code></td><td>The panel this panel is inside, or <code>null</code>. Every control has <code>.panel</code>.</td></tr>
           <tr><td><code>.minimized</code></td><td>Get/set minimized state. When <code>true</code> the panel collapses to only the title bar; the small <strong>−/+</strong> button in the title bar also toggles this.</td></tr>
           <tr><td><code>.minimizable</code></td><td>Read/write. Hides the toggle button and disables collapse when <code>false</code>.</td></tr>
           <tr><td><code>.movable</code></td><td>Read/write. Prevents title-bar dragging when <code>false</code>.</td></tr>
@@ -887,28 +916,84 @@
       </table>
     </div>
 
-    <h3>onChange / onRelease / values</h3>
-    <p class="desc">When <code>onChange</code> or <code>onRelease</code> are set, the panel listens to every child control and fires the respective callback — with a single snapshot object — on change or release. The same object is always available via <code>panel.values</code>.</p>
-    <p class="desc"><strong>Field names</strong> are derived from each control's <code>label</code> option with spaces and punctuation stripped (e.g. <code>"Low Cut"</code> → <code>LowCut</code>). Controls without a label are named by class and a per-class counter: the first unlabelled <code>AnalogSlider</code> becomes <code>AnalogSlider1</code>, the second <code>AnalogSlider2</code>, and so on. <code>MultiSlider</code> and <code>MultiDial</code> follow the same rule — the slider/dial keys within their own <code>values</code> object also have spaces and punctuation stripped from the label.</p>
+    <h3>Members by name</h3>
+    <p class="desc">After <code>panel.add(ctrl)</code>, <code>panel[ctrl.name]</code> returns the control. Use it to read or set one control without keeping a variable for it.</p>
+<pre><code><span class="kw">const</span> pnl = <span class="kw">new</span> <span class="fn">Panel</span>({ label: <span class="str">'SYNTH'</span> });
+pnl.<span class="fn">add</span>(<span class="kw">new</span> <span class="fn">Dial</span>({ label: <span class="str">'Freq'</span>, min: <span class="num">20</span>, max: <span class="num">2000</span> }));
+pnl.freq.value = <span class="num">440</span>;          <span class="cmt">// the name comes from the label</span>
+pnl.freq.<span class="fn">on</span>(<span class="str">'release'</span>, v => console.<span class="fn">log</span>(v));</code></pre>
+
+    <h3>Members by index</h3>
+    <p class="desc"><code>panel[i]</code> is the i-th child, in the order they were added. Assigning to it changes the order:</p>
+    <ul style="font-size:14px;color:var(--muted);line-height:1.8;padding-left:20px;">
+      <li><code>panel[i] = ctrl</code> puts <code>ctrl</code> in slot <code>i</code>. The old child leaves the panel but is not destroyed.</li>
+      <li>If <code>ctrl</code> is already in the panel, the two swap places. So <code>[pnl[0], pnl[1]] = [pnl[1], pnl[0]]</code> swaps the first two.</li>
+      <li>Assigning to <code>panel[n]</code>, where <code>n</code> is the number of children, adds at the end.</li>
+      <li>Assigning further past the end warns and does nothing.</li>
+    </ul>
+    <p class="desc">The order sets the order of <code>values</code> and the drawing order. It does not move controls: each child keeps its own <code>x</code> and <code>y</code>.</p>
+<pre><code><span class="cmt">// Visit every child</span>
+<span class="kw">for</span> (<span class="kw">let</span> i = <span class="num">0</span>; pnl[i]; i++) console.<span class="fn">log</span>(i, pnl[i].name);
+
+<span class="cmt">// Swap the first two</span>
+[pnl[<span class="num">0</span>], pnl[<span class="num">1</span>]] = [pnl[<span class="num">1</span>], pnl[<span class="num">0</span>]];</code></pre>
+
+    <h3>Events and values</h3>
+    <p class="desc"><code>panel.on('change', fn)</code> hears every child. The handler gets <code>(value, control)</code>: the value of the child that changed, and that child. To read everything, use <code>panel.values</code> (or <code>control.panel.values</code>). <code>release</code> and <code>press</code> work the same way. The options <code>onChange</code>, <code>onRelease</code> and <code>onPress</code> are shortcuts for <code>on()</code>.</p>
+<pre><code>pnl.<span class="fn">on</span>(<span class="str">'change'</span>, (value, control) => {
+  console.<span class="fn">log</span>(control.name, <span class="str">'is now'</span>, value);
+  console.<span class="fn">log</span>(pnl.values);        <span class="cmt">// every value in the panel</span>
+});
+pnl.<span class="fn">once</span>(<span class="str">'release'</span>, () => console.<span class="fn">log</span>(<span class="str">'first release'</span>));
+pnl.<span class="fn">off</span>(<span class="str">'change'</span>);                 <span class="cmt">// remove every change handler</span></code></pre>
+    <p class="desc">Writing values fires no events. Use it to load a preset or reset the panel:</p>
+<pre><code>pnl.values = { freq: <span class="num">440</span>, power: <span class="str">'ON'</span> };   <span class="cmt">// only the names listed change</span>
+pnl.<span class="fn">set</span>(<span class="str">'gain'</span>, <span class="num">0.5</span>);                    <span class="cmt">// one value</span>
+pnl.<span class="fn">set</span>({ gain: <span class="num">0.5</span>, freq: <span class="num">880</span> });        <span class="cmt">// several; returns the panel</span></code></pre>
+    <p class="desc"><strong>Names</strong> come from each control's <code>name</code> option. Without one, the <code>label</code> is turned into lowerCamel: <code>'My Freq'</code> → <code>myFreq</code>, <code>'Low Cut'</code> → <code>lowCut</code>, <code>'GAIN'</code> → <code>gain</code>. Controls without a label are named by class and a counter: <code>analogSlider1</code>, <code>analogSlider2</code>, <code>dial1</code>, and so on. <code>MultiSlider</code> and <code>MultiDial</code> name their own sliders and dials the same way. The old style of name (<code>MyFreq</code>) still finds the control, with a one-time warning; the keys of <code>values</code> are always the new names.</p>
     <p class="desc"><strong>Values</strong> per control type:</p>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Control</th><th>Value in snapshot</th></tr></thead>
+        <thead><tr><th>Control</th><th>Value in <code>values</code></th></tr></thead>
         <tbody>
-          <tr><td>AnalogSlider, Dial</td><td><code>number</code></td></tr>
-          <tr><td>Switch</td><td>Current state label string (e.g. <code>"On"</code>)</td></tr>
-          <tr><td>Selector, SliderSelector</td><td>Selected option string</td></tr>
+          <tr><td>AnalogSlider, Dial, LFO</td><td><code>number</code></td></tr>
+          <tr><td>Switch</td><td>Current state label string (e.g. <code>"ON"</code>). Set it by label or index.</td></tr>
+          <tr><td>Selector, SliderSelector</td><td>Selected option string. Set it by option or index.</td></tr>
           <tr><td>MultiSlider, MultiDial</td><td><code>{ name: value, … }</code> object</td></tr>
           <tr><td>GridPad</td><td>2-D array of cell values</td></tr>
           <tr><td>TagSelector</td><td>Array of selected tag strings</td></tr>
           <tr><td>RangeSlider</td><td><code>{ low, high }</code></td></tr>
           <tr><td>XYPad</td><td><code>{ x, y }</code></td></tr>
-          <tr><td>IconButton</td><td><code>boolean</code> state</td></tr>
-          <tr><td>Markup, Menu, VUMeter, LEDMeter, ADSRDisplay</td><td><em>omitted</em></td></tr>
+          <tr><td>IconButton</td><td><code>boolean</code> toggle state</td></tr>
+          <tr><td>PianoPad</td><td>Last key: <code>{ note, midi, freq, octave, state }</code></td></tr>
+          <tr><td>Meters (VUMeter, VUDial, LEDMeter), ADSRDisplay, Bevel, Markup, Menu, PopupMenu, dialogs, ListView, GridView, HeatMapView, ConsolePanel, StatusPanel, TimeGraphPanel, a Panel inside a Panel</td><td><em>left out</em></td></tr>
         </tbody>
       </table>
     </div>
-    <p class="desc"><strong>Note:</strong> set any per-control <code>onChange</code> callbacks <em>before</em> calling <code>panel.add()</code>. Callbacks assigned after <code>add()</code> will work for the individual control but the panel notification will wrap the value that was set at add-time.</p>
+    <p class="desc"><strong>Note:</strong> a child's own handlers and the panel's handlers both run. You can add them before or after <code>panel.add()</code>.</p>
+
+    <h3>Removing and destroying</h3>
+    <p class="desc"><code>panel.remove(child)</code> takes a child out but keeps it. It is not drawn until you add it to a panel again. <code>destroy()</code> deletes for good.</p>
+<pre><code><span class="kw">const</span> s = pnl.<span class="fn">add</span>(<span class="kw">new</span> <span class="fn">AnalogSlider</span>({ label: <span class="str">'Gain'</span> }));
+pnl.<span class="fn">remove</span>(s);     <span class="cmt">// s leaves the panel; it is not destroyed</span>
+other.<span class="fn">add</span>(s);      <span class="cmt">// ...so it can go into another panel</span>
+s.<span class="fn">destroy</span>();       <span class="cmt">// gone for good</span>
+pnl.<span class="fn">destroy</span>();     <span class="cmt">// the panel and every control in it</span>
+pnl.<span class="fn">remove</span>();      <span class="cmt">// no argument: the same as destroy()</span></code></pre>
+    <div class="note"><strong>Changed in 0.9:</strong> <code>panel.remove()</code> and <code>ctrl.remove()</code> used to mean destroy. <code>ctrl.remove()</code> with no argument still does, but prefer <code>destroy()</code>. <code>panel.remove(child)</code> now keeps the child.</div>
+
+    <h3>Hiding and disabling</h3>
+    <p class="desc"><code>panel.hide()</code> / <code>panel.show()</code> (or <code>panel.visible</code>) hide and show the panel with everything in it. <code>panel.disabled = true</code> dims the panel; its children keep their values and places but ignore the mouse and fire no events. Code can still set their values. Each child keeps its own <code>disabled</code> setting, so a child you disabled stays disabled when the panel is enabled again.</p>
+<pre><code>pnl.<span class="fn">hide</span>();
+pnl.<span class="fn">show</span>().disabled = <span class="kw">true</span>;   <span class="cmt">// show() returns the panel</span>
+pnl.disabled = <span class="kw">false</span>;</code></pre>
+
+    <h3>Name clashes</h3>
+    <p class="desc">A child can't be reached by name if its name is already a member of Panel, such as <code>values</code>, <code>add</code>, <code>remove</code>, <code>on</code>, <code>show</code>, <code>visible</code>, <code>label</code> or <code>width</code>. ProControls warns once and the panel member wins. For example, a Switch labelled <code>'Show'</code> is named <code>show</code>:</p>
+<pre><code><span class="cmt">// ProControls: a control named 'show' can't be reached as panel.show, because Panel</span>
+<span class="cmt">// already has a member called 'show'. Give the control another name, such as name: 'showControl'.</span>
+pnl.<span class="fn">add</span>(<span class="kw">new</span> <span class="fn">Switch</span>({ label: <span class="str">'Show'</span>, name: <span class="str">'showGrid'</span> }));   <span class="cmt">// fixed</span></code></pre>
+    <p class="desc">The child is still in the panel and still in <code>values</code>; only <code>panel.show</code> doesn't find it. Two children with the same name also warn: <code>panel.name</code> finds the first.</p>
 
     <h3>Scrolling</h3>
     <p class="desc">Scrollbars appear automatically when children extend beyond the panel boundaries. The scroll wheel scrolls the panel when the pointer is over the panel but not over a focused child control. If a child control (e.g. a Dial) is hovered, the scroll wheel is forwarded to that child instead. You can also drag the scrollbar thumbs directly.</p>
@@ -919,7 +1004,7 @@
   x: 20, y: 18,
   width: 280, height: 180,
   label: 'SYNTH',
-  onChange: data => console.log(data),
+  onChange: (value, control) => console.log(control.name, value, pnl.values),
 });
 pnl.add(new Dial({
   x: 20, y: 20,
@@ -939,8 +1024,97 @@ pnl.add(new Switch({
   label: 'Power',
 }));
 // Read all values at any time:
-// pnl.values  →  { Freq: 440, Gain: 0.8, Power: 'ON' }</textarea>
+// pnl.values  →  { freq: 440, gain: 0.8, power: 'ON' }</textarea>
       <iframe class="example-frame" src="example.html?c=panel_onchange" width="320" height="220" scrolling="no" frameborder="0" loading="lazy" title="Panel onChange live example"></iframe>
+    </div>
+
+    <h3>Example — members by name and set()</h3>
+    <div class="example-row">
+      <div class="live-editor">
+        <div class="live-hint">editable — changes update the preview</div>
+        <textarea class="live-code" spellcheck="false">const pnl = new Panel({
+  x: 20, y: 18,
+  width: 280, height: 200,
+  label: 'SYNTH',
+});
+pnl.add(new Dial({
+  x: 20, y: 20,
+  size: 70, min: 20, max: 2000, value: 440,
+  label: 'Freq', readout: 'raw', decimals: 0,
+}));
+pnl.add(new AnalogSlider({
+  x: 120, y: 20,
+  width: 44, height: 140,
+  min: 0, max: 1, value: 0.8,
+  label: 'Gain', readout: 'db',
+}));
+pnl.add(new Switch({
+  x: 190, y: 50,
+  width: 52,
+  states: ['OFF', 'ON'],
+  label: 'Power',
+}));
+// Each child by name (the label in lowerCamel)
+pnl.freq.value = 880;
+pnl.power.value = 'ON';     // a Switch is set by label or index
+// Several at once; no change events fire
+pnl.set({ gain: 0.5 });
+console.log(pnl.values);    // { freq: 880, gain: 0.5, power: 'ON' }</textarea>
+      </div>
+      <iframe class="example-frame" src="example.html?c=panel" width="320" height="240" scrolling="no" frameborder="0" loading="lazy" title="Panel members by name live example"></iframe>
+    </div>
+
+    <h3>Example — order by index</h3>
+    <div class="example-row">
+      <div class="live-editor">
+        <div class="live-hint">editable — changes update the preview</div>
+        <textarea class="live-code" spellcheck="false">const pnl = new Panel({
+  x: 20, y: 18,
+  width: 280, height: 200,
+  label: 'ORDER',
+});
+['A', 'B', 'C'].forEach(name => pnl.add(new Dial({
+  x: 0, y: 30, size: 60, label: name, readout: 'raw', decimals: 0,
+})));
+// Swap the first two
+[pnl[0], pnl[1]] = [pnl[1], pnl[0]];
+// Replace the last one; the old dial leaves the panel but is not destroyed
+const old = pnl[2];
+pnl[2] = new Dial({ x: 0, y: 30, size: 60, label: 'D', readout: 'raw', decimals: 0 });
+// Lay the dials out by index
+for (let i = 0; pnl[i]; i++) pnl[i].x = 20 + i * 85;
+console.log(Object.keys(pnl.values));   // ['b', 'a', 'd']
+console.log(old.panel);                 // null</textarea>
+      </div>
+      <iframe class="example-frame" src="example.html?c=panel" width="320" height="240" scrolling="no" frameborder="0" loading="lazy" title="Panel order by index live example"></iframe>
+    </div>
+
+    <h3>Example — disabled and hidden</h3>
+    <div class="example-row">
+      <div class="live-editor">
+        <div class="live-hint">editable — flip Enable and View</div>
+        <textarea class="live-code" spellcheck="false">const pnl = new Panel({
+  x: 90, y: 18,
+  width: 210, height: 200,
+  label: 'FX',
+  disabled: true,
+});
+pnl.add(new Dial({ x: 20, y: 20, size: 70, label: 'Mix', readout: 'percent' }));
+// Level keeps its own setting: it stays disabled when the panel is enabled
+pnl.add(new AnalogSlider({ x: 130, y: 20, width: 44, height: 140, label: 'Level', disabled: true }));
+
+new Switch({
+  x: 20, y: 20, width: 52,
+  states: ['OFF', 'ON'], label: 'Enable',
+  onChange: value => { pnl.disabled = value === 'OFF'; },
+});
+new Switch({
+  x: 20, y: 125, width: 52,
+  states: ['HIDE', 'SHOW'], state: 1, label: 'View',
+  onChange: value => { pnl.visible = value === 'SHOW'; },
+});</textarea>
+      </div>
+      <iframe class="example-frame" src="example.html?c=panel" width="320" height="240" scrolling="no" frameborder="0" loading="lazy" title="Panel disabled and hidden live example"></iframe>
     </div>
 
     <h3>Example — grouped controls</h3>
@@ -999,10 +1173,111 @@ for (let i = 0; i &lt; 4; i++) {
 
   <hr>
 
+  <!-- loadPanel -->
+  <section id="loadPanel">
+    <h2>loadPanel <span class="tag ext">Function</span></h2>
+    <p class="desc">Builds a Panel from an interface description: plain data that lists the panel's size and its controls. You can write the data by hand or save it from an interface designer such as power5.cc. The result is an ordinary Panel, with every control reachable by name.</p>
+
+    <div class="sig">loadPanel(data) &nbsp;·&nbsp; await loadPanel('name')</div>
+
+    <h3>Two ways to call it</h3>
+    <table class="opts">
+      <thead><tr><th>Call</th><th>Returns</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td>loadPanel(data)</td><td>Panel</td><td>Builds the panel from an interface object straight away.</td></tr>
+        <tr><td>loadPanel('name')</td><td>Panel or Promise</td><td>Looks in <code>ProControls.panels['name']</code> first. If it is there, the panel is built straight away. Otherwise it fetches <code>interfaces/name.interface.json</code> and returns a promise of the panel (or <code>null</code> if the file can't be read). <code>await loadPanel('name')</code> works in both cases.</td></tr>
+      </tbody>
+    </table>
+<pre><code><span class="kw">let</span> mixer;
+<span class="kw">async function</span> <span class="fn">setup</span>() {
+  <span class="fn">createCanvas</span>(<span class="num">400</span>, <span class="num">300</span>);
+  mixer = <span class="kw">await</span> <span class="fn">loadPanel</span>(<span class="str">'mixer'</span>);   <span class="cmt">// reads interfaces/mixer.interface.json</span>
+  mixer.volume.value = <span class="num">0.5</span>;            <span class="cmt">// members by name</span>
+}
+<span class="kw">function</span> <span class="fn">draw</span>() {
+  <span class="fn">background</span>(<span class="num">220</span>);
+  <span class="kw">if</span> (mixer) <span class="fn">text</span>(mixer.values.volume, <span class="num">20</span>, <span class="num">280</span>);
+}</code></pre>
+    <div class="note"><strong>Note:</strong> p5 2.x waits for an <code>async setup()</code>. p5 1.x may start <code>draw()</code> before the file arrives, so check <code>if (mixer)</code> before using it. Fetching needs a web server; it does not work from a <code>file://</code> page.</div>
+
+    <h3>Interface format</h3>
+<pre><code>{
+  <span class="str">"width"</span>: <span class="num">280</span>, <span class="str">"height"</span>: <span class="num">200</span>,
+  <span class="str">"label"</span>: <span class="str">"MIXER"</span>, <span class="str">"x"</span>: <span class="num">20</span>, <span class="str">"y"</span>: <span class="num">20</span>,
+  <span class="str">"elements"</span>: [
+    { <span class="str">"type"</span>: <span class="str">"AnalogSlider"</span>, <span class="str">"name"</span>: <span class="str">"volume"</span>, <span class="str">"x"</span>: <span class="num">20</span>, <span class="str">"y"</span>: <span class="num">10</span>,
+      <span class="str">"width"</span>: <span class="num">44</span>, <span class="str">"height"</span>: <span class="num">140</span>, <span class="str">"value"</span>: <span class="num">0.8</span>, <span class="str">"label"</span>: <span class="str">"Volume"</span>,
+      <span class="str">"events"</span>: [{ <span class="str">"on"</span>: <span class="str">"change"</span>, <span class="str">"call"</span>: <span class="str">"volumeChanged"</span> }] },
+    { <span class="str">"type"</span>: <span class="str">"Switch"</span>, <span class="str">"name"</span>: <span class="str">"mute"</span>, <span class="str">"x"</span>: <span class="num">90</span>, <span class="str">"y"</span>: <span class="num">40</span>,
+      <span class="str">"states"</span>: [<span class="str">"OFF"</span>, <span class="str">"ON"</span>], <span class="str">"disabled"</span>: <span class="kw">true</span> }
+  ]
+}</code></pre>
+    <table class="opts">
+      <thead><tr><th>Field</th><th>Type</th><th>Default</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td>width, height</td><td>number</td><td>300, 200</td><td>Panel size.</td></tr>
+        <tr><td>label, name, x, y</td><td>—</td><td>—</td><td>Optional Panel options. <code>x</code> and <code>y</code> default to <code>0</code>.</td></tr>
+        <tr><td>elements</td><td>object[]</td><td>[]</td><td>The controls, in order. Each one is added to the panel, so <code>panel[0]</code> is the first element.</td></tr>
+        <tr><td>elements[].type</td><td>string</td><td>—</td><td>The class name, such as <code>"AnalogSlider"</code> or <code>"Dial"</code>. An unknown type warns and the element is skipped.</td></tr>
+        <tr><td>elements[].name</td><td>string</td><td>from label</td><td>How code finds the control: <code>panel.volume</code>, <code>panel.values.volume</code>.</td></tr>
+        <tr><td>elements[].x, y, width, height</td><td>number</td><td>—</td><td>Position inside the panel and size.</td></tr>
+        <tr><td>elements[].<em>option</em></td><td>—</td><td>—</td><td>Any other option of that class (<code>min</code>, <code>max</code>, <code>value</code>, <code>label</code>, <code>states</code>, …). Angles are in degrees.</td></tr>
+        <tr><td>elements[].disabled</td><td>boolean</td><td>false</td><td>Start disabled.</td></tr>
+        <tr><td>elements[].hidden</td><td>boolean</td><td>false</td><td>Start hidden (<code>visible: false</code>).</td></tr>
+        <tr><td>elements[].events</td><td>object[]</td><td>[]</td><td><code>[{ on: 'change', call: 'fnName' }]</code>. When the event fires, ProControls calls the sketch function with that name, with the event's usual arguments, such as <code>(value, control)</code>.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Events by name</h3>
+    <p class="desc">Each entry in <code>events</code> names a function in your sketch. The function is looked up when the event fires, not when the panel loads, so you can define it anywhere in the sketch. If there is no function with that name, ProControls warns once when the event fires. You can also add handlers in code as usual: <code>panel.volume.on('change', fn)</code>.</p>
+
+    <h3>ProControls.panels</h3>
+    <p class="desc"><code>ProControls.panels</code> is a registry of interface files, keyed by name. Put a file's text in it and <code>loadPanel('name')</code> uses it straight away, without fetching. This is handy for sketches that run from one file, or in editors that can't serve a folder of files.</p>
+<pre><code>ProControls.panels[<span class="str">'mixer'</span>] = <span class="str">`{ "width": 280, "height": 200, "elements": [ … ] }`</span>;
+<span class="kw">const</span> mixer = <span class="fn">loadPanel</span>(<span class="str">'mixer'</span>);   <span class="cmt">// a Panel, no await needed</span></code></pre>
+
+    <h3>Example</h3>
+    <div class="example-row">
+      <div class="live-editor">
+        <div class="live-hint">editable — turn Freq and watch the console</div>
+        <textarea class="live-code" spellcheck="false">ProControls.panels['synth'] = `{
+  "width": 280, "height": 200, "label": "SYNTH", "x": 20, "y": 18,
+  "elements": [
+    { "type": "Dial", "name": "freq", "x": 20, "y": 20, "size": 70,
+      "min": 20, "max": 2000, "value": 440,
+      "label": "Freq", "readout": "raw", "decimals": 0,
+      "events": [{ "on": "change", "call": "freqChanged" }] },
+    { "type": "AnalogSlider", "name": "gain", "x": 120, "y": 20,
+      "width": 44, "height": 140, "value": 0.8,
+      "label": "Gain", "readout": "db" },
+    { "type": "Switch", "name": "power", "x": 190, "y": 50, "width": 52,
+      "states": ["OFF", "ON"], "label": "Power", "disabled": true }
+  ]
+}`;
+
+let synth;
+function setup() {
+  createCanvas(320, 240);
+  synth = loadPanel('synth');   // found in ProControls.panels: no await
+  synth.gain.value = 0.5;
+}
+function draw() { ProControls.background(); }
+
+// Named in the interface; looked up when the event fires
+function freqChanged(value, control) {
+  console.log(control.name, value, synth.values);
+}</textarea>
+      </div>
+      <iframe class="example-frame" src="example.html?c=panel" width="320" height="240" scrolling="no" frameborder="0" loading="lazy" title="loadPanel live example"></iframe>
+    </div>
+  </section>
+
+  <hr>
+
   <!-- ModalPanel -->
   <section id="modalPanel">
     <h2>ModalPanel <span class="tag ext">Container</span></h2>
-    <p class="desc">A promise-based modal dialog that blocks all other controls while open. Add any ProControls to it with <code>.add()</code>, then call <code>await modal.show()</code> from an <code>async</code> function to display it. The canvas dims and all other control events are suspended until the user clicks <strong>Save</strong> (resolves with a values snapshot) or <strong>Cancel</strong> (resolves with <code>null</code>). Options can be re-supplied to <code>show()</code> to change the title or size on each invocation.</p>
+    <p class="desc">A modal dialog that blocks all other controls while open. Add any ProControls to it with <code>.add()</code>, then call <code>modal.show()</code> to display it. The canvas dims and all other control events are suspended until the user clicks <strong>Save</strong> or <strong>Cancel</strong>. <code>show()</code> returns the modal, and the modal can be awaited: <code>await modal.show()</code> gives a values object on Save, or <code>null</code> on Cancel. If you prefer events, listen for <code>'submit'</code> and <code>'button'</code> instead. Options can be re-supplied to <code>show()</code> to change the title or size on each invocation.</p>
 
     <div class="sig">new ModalPanel(opts)</div>
 
@@ -1013,6 +1288,21 @@ for (let i = 0; i &lt; 4; i++) {
         <tr><td>label</td><td>string</td><td>''</td><td>Title shown in the header bar of the dialog.</td></tr>
         <tr><td>width</td><td>number</td><td>380</td><td>Dialog width in pixels. Height is computed automatically from the controls added.</td></tr>
         <tr><td>x, y</td><td>number</td><td>centered</td><td>Dialog position. When omitted the dialog is centered on the canvas each time <code>show()</code> is called.</td></tr>
+        <tr><td>onSubmit</td><td>function</td><td>null</td><td>Shortcut for <code>modal.on('submit', fn)</code>.</td></tr>
+        <tr><td>onButton</td><td>function</td><td>null</td><td>Shortcut for <code>modal.on('button', fn)</code>.</td></tr>
+        <tr><td>onChange</td><td>function</td><td>null</td><td>Shortcut for <code>modal.on('change', fn)</code>. Hears every control in the modal, like a Panel.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Events</h3>
+    <table class="opts">
+      <thead><tr><th>Event</th><th>Arguments</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td>button</td><td>(index, label, modal)</td><td>Save or Cancel was clicked. <code>index</code> is <code>0</code> for <code>'Save'</code> and <code>1</code> for <code>'Cancel'</code>.</td></tr>
+        <tr><td>submit</td><td>(values, modal)</td><td>Save was clicked. <code>values</code> is <code>{ name: value, … }</code> for every control in the modal.</td></tr>
+        <tr><td>change</td><td>(value, control)</td><td>A control in the modal changed. Same as Panel: the child's value and the child.</td></tr>
+        <tr><td>release</td><td>(value, control)</td><td>The person let go of a control in the modal.</td></tr>
+        <tr><td>press</td><td>(value, control)</td><td>The person pressed a button or pad in the modal.</td></tr>
       </tbody>
     </table>
 
@@ -1020,18 +1310,31 @@ for (let i = 0; i &lt; 4; i++) {
     <table class="opts">
       <thead><tr><th>Name</th><th>Description</th></tr></thead>
       <tbody>
-        <tr><td><code>.add(control)</code></td><td>Adds a ProControl to the modal. The control is detached from the global registry and managed by the modal. Returns the control for chaining. Call this at setup time, not inside <code>show()</code>.</td></tr>
-        <tr><td><code>.show(opts?)</code></td><td>Opens the modal and returns a <code>Promise</code>. Optionally pass <code>{ label, width, x, y }</code> to override constructor values for this invocation. The promise resolves with a <code>{ name: value, … }</code> snapshot when Save is clicked, or <code>null</code> when Cancel is clicked. Must be called with <code>await</code> from an <code>async</code> function.</td></tr>
+        <tr><td><code>.add(control)</code></td><td>Adds a ProControl to the modal. The modal draws it and passes it mouse events while open. Returns the control. Afterwards <code>modal[control.name]</code> returns it, as in a Panel. Call this at setup time, not inside <code>show()</code>.</td></tr>
+        <tr><td><code>.show(opts?)</code></td><td>Opens the modal and returns the modal. Optionally pass <code>{ label, width, x, y }</code> to override constructor values for this invocation. The returned modal can be awaited: <code>await modal.show()</code> gives a <code>{ name: value, … }</code> object when Save is clicked, or <code>null</code> when Cancel is clicked.</td></tr>
+        <tr><td><code>.hide()</code></td><td>Closes the modal as Cancel would: an awaiting <code>show()</code> gets <code>null</code>. No <code>button</code> event fires. Returns the modal.</td></tr>
         <tr><td><code>.isOpen</code></td><td>Read-only boolean. <code>true</code> while the dialog is visible. Use this to guard against opening a modal that is already showing.</td></tr>
+        <tr><td><code>.visible</code></td><td>The same as <code>isOpen</code>. Setting it to <code>true</code> / <code>false</code> calls <code>show()</code> / <code>hide()</code>.</td></tr>
+        <tr><td><code>.values</code></td><td><code>{ name: value, … }</code> for every control in the modal. Writable: <code>modal.values = { volume: 50 }</code> sets only the names listed and fires no events. Use it to fill the modal before <code>show()</code>.</td></tr>
+        <tr><td><code>.remove(child)</code></td><td>Takes a control out of the modal without destroying it.</td></tr>
+        <tr><td><code>.destroy()</code></td><td>Closes the modal and destroys it with every control in it. <code>modal.remove()</code> with no argument is the same.</td></tr>
+        <tr><td><code>.on(event, fn)</code> / <code>.off(event, [fn])</code> / <code>.once(event, fn)</code></td><td>Add or remove event handlers. See <em>Events</em>.</td></tr>
       </tbody>
     </table>
 
-    <h3>Values snapshot</h3>
-    <p class="desc">When the user clicks Save, <code>show()</code> resolves with an object keyed by each child control's <code>name</code>. Value types follow the same rules as <a href="#panel"><code>Panel.values</code></a>: sliders return a number, switches return their state string, XYPad returns <code>{ x, y }</code>, and so on. Controls without a <code>name</code> are included under an auto-generated key. Display-only controls (Markup, VUMeter, LEDMeter, ADSRDisplay, Menu) are omitted.</p>
+    <h3>Values</h3>
+    <p class="desc">When the user clicks Save, <code>show()</code> resolves with an object keyed by each child control's <code>name</code>. The same object is passed to <code>submit</code>. Value types follow the same rules as <a href="#panel"><code>Panel.values</code></a>: sliders return a number, switches return their state string, XYPad returns <code>{ x, y }</code>, and so on. Controls without a <code>name</code> use their default name (the label in lowerCamel, or <code>analogSlider1</code> and so on). Display-only controls (Markup, meters, ADSRDisplay, Menu, Bevel, …) are left out.</p>
+
+    <h3>Events instead of await</h3>
+<pre><code>modal.<span class="fn">on</span>(<span class="str">'submit'</span>, (values, modal) => console.<span class="fn">log</span>(<span class="str">'Saved:'</span>, values));
+modal.<span class="fn">on</span>(<span class="str">'button'</span>, (index, label) => console.<span class="fn">log</span>(<span class="str">'Clicked'</span>, label));   <span class="cmt">// 0 'Save' or 1 'Cancel'</span>
+<span class="kw">function</span> <span class="fn">mousePressed</span>() {
+  <span class="kw">if</span> (!modal.isOpen) modal.<span class="fn">show</span>();   <span class="cmt">// no await needed</span>
+}</code></pre>
 
     <h3>Async requirement</h3>
     <div class="note">
-      <strong>Note:</strong> <code>show()</code> returns a <code>Promise</code>. The <code>await</code> keyword only works inside an <code>async</code> function. p5.js event handlers (<code>mousePressed</code>, <code>keyPressed</code>, etc.) support <code>async</code> — just declare them <code>async function mousePressed() { … }</code>. The sketch's <code>draw()</code> loop continues running normally while the modal is open, so animations and meters keep updating behind the backdrop.
+      <strong>Note:</strong> to use the result of <code>show()</code> directly, <code>await</code> it. The <code>await</code> keyword only works inside an <code>async</code> function. p5.js event handlers (<code>mousePressed</code>, <code>keyPressed</code>, etc.) support <code>async</code> — just declare them <code>async function mousePressed() { … }</code>. The sketch's <code>draw()</code> loop continues running normally while the modal is open, so animations and meters keep updating behind the backdrop.
     </div>
 
     <h3>Example</h3>
@@ -1090,6 +1393,7 @@ async function mousePressed() {
         <tr><td>style</td><td>string</td><td>'thin'</td><td><code>'thin'</code> — 2px edge (1px dark shadow + 1px light highlight). <code>'deep'</code> — 4px edge (2px darker shadow + 2px thin bevel), for a heavier inset look. <code>'color'</code> — 2px edge using the current theme's accent color.</td></tr>
         <tr><td>label</td><td>string</td><td>''</td><td>Optional text centered on the bevel line. The background behind the text is filled with the panel color to cut the line, making the label appear to sit <em>on</em> the bevel. On a vertical bevel (<code>x</code>) the text is rotated 90°.</td></tr>
         <tr><td>theme</td><td>object</td><td>{}</td><td>Partial theme override. The <code>'color'</code> style uses <code>theme.capIndicator</code>; labels use <code>theme.scaleText</code> and <code>theme.panel</code>.</td></tr>
+        <tr><td>visible</td><td>boolean</td><td>true</td><td>Set <code>false</code> to start hidden. <code>show()</code> / <code>hide()</code> change it later.</td></tr>
       </tbody>
     </table>
 
@@ -1139,7 +1443,7 @@ pnl.add(new Dial({ x: 125, y: 95, size: 65, label: 'RETURN', readout: 'raw', dec
   <!-- MessageDialog -->
   <section id="messageDialog">
     <h2>MessageDialog <span class="tag ext">Container</span></h2>
-    <p class="desc">A self-sizing, movable dialog that displays a formatted text message and optional action buttons. The message string is word-wrapped to fit the dialog width. Buttons are arranged in a single row at the bottom; if multiple buttons are provided the dialog widens automatically to fit them all on one line. Drag the title bar to reposition.</p>
+    <p class="desc">A self-sizing, movable dialog that displays a formatted text message and optional action buttons. The message string is word-wrapped to fit the dialog width. Buttons are arranged in a single row at the bottom; if multiple buttons are provided the dialog widens automatically to fit them all on one line. Drag the title bar to reposition. Clicking a button fires <code>button</code>, sets <code>value</code> to the button's label, and closes (destroys) the dialog.</p>
 
     <div class="sig">new MessageDialog(opts)</div>
 
@@ -1148,24 +1452,37 @@ pnl.add(new Dial({ x: 125, y: 95, size: 65, label: 'RETURN', readout: 'raw', dec
       <thead><tr><th>Option</th><th>Type</th><th>Default</th><th>Description</th></tr></thead>
       <tbody>
         <tr><td>message</td><td>string</td><td>''</td><td>The text to display. Use <code>\n</code> for explicit line breaks. Long lines are wrapped automatically to fit the dialog width.</td></tr>
-        <tr><td>buttons</td><td>string[]</td><td>[]</td><td>Button labels shown in a row at the bottom of the dialog. Omit or pass an empty array for a message-only dialog.</td></tr>
+        <tr><td>buttons</td><td>string[]</td><td>['OK']</td><td>Button labels shown in a row at the bottom of the dialog. Pass an empty array for a message-only dialog.</td></tr>
         <tr><td>x, y</td><td>number</td><td>20, 20</td><td>Canvas position.</td></tr>
         <tr><td>width</td><td>number</td><td>auto</td><td>Dialog width. Defaults to at least 220 px or wide enough to fit all buttons on one row, whichever is larger.</td></tr>
         <tr><td>label</td><td>string</td><td>''</td><td>Title bar text. When set a styled title bar is shown at the top and the dialog can be repositioned by dragging it.</td></tr>
         <tr><td>movable</td><td>boolean</td><td>true</td><td>When <code>false</code> the dialog cannot be dragged.</td></tr>
-        <tr><td>onButton</td><td>function</td><td>null</td><td><code>onButton(index, label[, control])</code> — called when a button is clicked.</td></tr>
+        <tr><td>onButton</td><td>function</td><td>null</td><td>Shortcut for <code>dlg.on('button', fn)</code>. <code>fn(index, label, dialog)</code> is called when a button is clicked.</td></tr>
         <tr><td>disabled</td><td>boolean</td><td>false</td><td>Disables interaction and renders a translucent overlay.</td></tr>
+        <tr><td>visible</td><td>boolean</td><td>true</td><td>Set <code>false</code> to create the dialog hidden; call <code>dlg.show()</code> later.</td></tr>
         <tr><td>theme</td><td>object</td><td>{}</td><td>Partial theme override. See <a href="#themes">Themes</a>.</td></tr>
       </tbody>
     </table>
 
-    <h3>Properties</h3>
+    <h3>Events</h3>
     <table class="opts">
-      <thead><tr><th>Property</th><th>Description</th></tr></thead>
+      <thead><tr><th>Event</th><th>Arguments</th><th>Description</th></tr></thead>
       <tbody>
+        <tr><td>button</td><td>(index, label, dialog)</td><td>A button was clicked. <code>index</code> is <code>0</code> for the first button. The dialog closes afterwards.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Properties &amp; methods</h3>
+    <table class="opts">
+      <thead><tr><th>Name</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td><code>.value</code></td><td>The label of the clicked button.</td></tr>
         <tr><td><code>.message</code></td><td>Read/write. Reassigning triggers a layout rebuild on the next draw so the dialog resizes to fit the new text.</td></tr>
         <tr><td><code>.buttons</code></td><td>Read/write. Reassigning the array rebuilds the button row on the next draw.</td></tr>
         <tr><td><code>.movable</code></td><td>Read/write. Toggle whether the dialog can be dragged at runtime.</td></tr>
+        <tr><td><code>.visible</code>, <code>.show()</code>, <code>.hide()</code></td><td>Show or hide the dialog without closing it.</td></tr>
+        <tr><td><code>.on(event, fn)</code> / <code>.off(event, [fn])</code> / <code>.once(event, fn)</code></td><td>Add or remove <code>button</code> handlers.</td></tr>
+        <tr><td><code>.destroy()</code></td><td>Closes the dialog for good without firing <code>button</code>.</td></tr>
       </tbody>
     </table>
 
@@ -1178,7 +1495,7 @@ pnl.add(new Dial({ x: 125, y: 95, size: 65, label: 'RETURN', readout: 'raw', dec
   label: 'Confirm',
   message: 'Are you sure you want to discard all unsaved changes? This cannot be undone.',
   buttons: ['Cancel', 'Discard'],
-  onButton: (i, lbl) => console.log(i, lbl),
+  onButton: (index, label, dialog) => console.log(index, label, dialog.value),
 });</textarea>
       </div>
       <iframe class="example-frame" src="example.html?c=messageDialog" width="290" height="175" scrolling="no" frameborder="0" loading="lazy" title="MessageDialog live example"></iframe>
@@ -1190,7 +1507,7 @@ pnl.add(new Dial({ x: 125, y: 95, size: 65, label: 'RETURN', readout: 'raw', dec
   <!-- InputDialog -->
   <section id="inputDialog">
     <h2>InputDialog <span class="tag ext">Container</span></h2>
-    <p class="desc">Extends <a href="#messageDialog">MessageDialog</a> with a single-line text input field between the message and the buttons. Clicking the input field captures keyboard events for typing, cursor movement, and editing. The cursor blinks and the text scrolls horizontally when the value overflows the field width. Pressing <kbd>Enter</kbd> fires <code>onSubmit</code>; clicking outside the field removes focus.</p>
+    <p class="desc">Extends <a href="#messageDialog">MessageDialog</a> with a single-line text input field between the message and the buttons. Clicking the input field captures keyboard events for typing, cursor movement, and editing. The cursor blinks and the text scrolls horizontally when the value overflows the field width. <code>change</code> fires while the person types. Pressing <kbd>Enter</kbd> or clicking the <em>last</em> button submits: <code>submit</code> fires with the text, then <code>button</code>, and the dialog closes. Any other button fires only <code>button</code> and closes the dialog. Clicking outside the field removes focus. <code>dlg.value</code> is the text.</p>
 
     <div class="sig">new InputDialog(opts)</div>
 
@@ -1201,26 +1518,44 @@ pnl.add(new Dial({ x: 125, y: 95, size: 65, label: 'RETURN', readout: 'raw', dec
         <tr><td>message</td><td>string</td><td>''</td><td>Instructional text above the input. Supports <code>\n</code> and auto word-wraps.</td></tr>
         <tr><td>inputValue</td><td>string</td><td>''</td><td>Initial text in the input field.</td></tr>
         <tr><td>inputPlaceholder</td><td>string</td><td>''</td><td>Greyed hint text shown when the field is empty and unfocused.</td></tr>
-        <tr><td>buttons</td><td>string[]</td><td>[]</td><td>Button labels in a row at the bottom.</td></tr>
+        <tr><td>buttons</td><td>string[]</td><td>['OK', 'Cancel']</td><td>Button labels in a row at the bottom. The last button submits, so put the main action last: <code>['Cancel', 'OK']</code>.</td></tr>
         <tr><td>x, y</td><td>number</td><td>20, 20</td><td>Canvas position.</td></tr>
         <tr><td>width</td><td>number</td><td>auto</td><td>Dialog width. Defaults to at least 220 px or wide enough to fit all buttons.</td></tr>
         <tr><td>label</td><td>string</td><td>''</td><td>Title bar text. When set the dialog can be dragged.</td></tr>
         <tr><td>movable</td><td>boolean</td><td>true</td><td>When <code>false</code> the dialog cannot be dragged.</td></tr>
-        <tr><td>onButton</td><td>function</td><td>null</td><td><code>onButton(index, label, value[, control])</code> — called when a button is clicked. <code>value</code> is the current input field text.</td></tr>
-        <tr><td>onSubmit</td><td>function</td><td>null</td><td><code>onSubmit(value[, control])</code> — called with the current input text when <kbd>Enter</kbd> is pressed.</td></tr>
+        <tr><td>onButton</td><td>function</td><td>null</td><td>Shortcut for <code>dlg.on('button', fn)</code>. <code>fn(index, label, dialog)</code> is called when a button is clicked. Read the text as <code>dialog.value</code>.</td></tr>
+        <tr><td>onSubmit</td><td>function</td><td>null</td><td>Shortcut for <code>dlg.on('submit', fn)</code>. <code>fn(value, dialog)</code> gets the text when <kbd>Enter</kbd> is pressed or the last button is clicked.</td></tr>
+        <tr><td>onChange</td><td>function</td><td>null</td><td>Shortcut for <code>dlg.on('change', fn)</code>. <code>fn(value, dialog)</code> runs each time the text changes while typing.</td></tr>
         <tr><td>disabled</td><td>boolean</td><td>false</td><td>Disables all interaction.</td></tr>
+        <tr><td>visible</td><td>boolean</td><td>true</td><td>Set <code>false</code> to create the dialog hidden; call <code>dlg.show()</code> later.</td></tr>
         <tr><td>theme</td><td>object</td><td>{}</td><td>Partial theme override. See <a href="#themes">Themes</a>.</td></tr>
 </tbody>
     </table>
+    <div class="note"><strong>Changed in 0.9:</strong> <code>onButton</code> used to get <code>(index, label, value, dialog)</code>. It now gets <code>(index, label, dialog)</code>; read the text as <code>dialog.value</code>.</div>
 
-    <h3>Properties</h3>
+    <h3>Events</h3>
     <table class="opts">
-      <thead><tr><th>Property</th><th>Description</th></tr></thead>
+      <thead><tr><th>Event</th><th>Arguments</th><th>Description</th></tr></thead>
       <tbody>
+        <tr><td>button</td><td>(index, label, dialog)</td><td>A button was clicked (or <kbd>Enter</kbd> pressed, which counts as the last button). The dialog closes afterwards.</td></tr>
+        <tr><td>submit</td><td>(value, dialog)</td><td><kbd>Enter</kbd> was pressed or the last button was clicked. Fires before <code>button</code>.</td></tr>
+        <tr><td>change</td><td>(value, dialog)</td><td>The text changed while typing.</td></tr>
+        <tr><td>release</td><td>(value, dialog)</td><td>The mouse was let go after pressing on the dialog.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Properties &amp; methods</h3>
+    <table class="opts">
+      <thead><tr><th>Name</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td><code>.value</code></td><td>Read/write. The text in the field, the same as <code>inputValue</code>.</td></tr>
         <tr><td><code>.inputValue</code></td><td>Read/write. The current text in the field. Reassign to change it programmatically.</td></tr>
         <tr><td><code>.inputPlaceholder</code></td><td>Read/write. Hint text shown when the field is empty and unfocused.</td></tr>
         <tr><td><code>.message</code></td><td>Read/write. Reassigning triggers a layout rebuild on the next draw.</td></tr>
         <tr><td><code>.buttons</code></td><td>Read/write. Reassigning rebuilds the button row on the next draw.</td></tr>
+        <tr><td><code>.visible</code>, <code>.show()</code>, <code>.hide()</code></td><td>Show or hide the dialog without closing it.</td></tr>
+        <tr><td><code>.on(event, fn)</code> / <code>.off(event, [fn])</code> / <code>.once(event, fn)</code></td><td>Add or remove event handlers. See <em>Events</em>.</td></tr>
+        <tr><td><code>.destroy()</code></td><td>Closes the dialog for good without firing any event.</td></tr>
       </tbody>
     </table>
 
@@ -1232,7 +1567,7 @@ pnl.add(new Dial({ x: 125, y: 95, size: 65, label: 'RETURN', readout: 'raw', dec
         <tr><td><kbd>Backspace</kbd> / <kbd>Delete</kbd></td><td>Removes the character before / after the cursor.</td></tr>
         <tr><td><kbd>←</kbd> / <kbd>→</kbd></td><td>Moves the cursor one character.</td></tr>
         <tr><td><kbd>Home</kbd> / <kbd>End</kbd></td><td>Jumps to the start or end of the text.</td></tr>
-        <tr><td><kbd>Enter</kbd></td><td>Fires <code>onSubmit(value[, control])</code>.</td></tr>
+        <tr><td><kbd>Enter</kbd></td><td>Fires <code>submit(value, dialog)</code>, then <code>button</code> for the last button, and closes the dialog.</td></tr>
       </tbody>
     </table>
 
@@ -1246,8 +1581,8 @@ pnl.add(new Dial({ x: 125, y: 95, size: 65, label: 'RETURN', readout: 'raw', dec
   message: 'Enter a new name for the channel:',
   inputPlaceholder: 'Channel name...',
   buttons: ['Cancel', 'OK'],
-  onSubmit: (v) => console.log('submit', v),
-  onButton: (i, lbl, v) => console.log(i, lbl, v),
+  onSubmit: (value) => console.log('submit', value),
+  onButton: (index, label, dialog) => console.log(index, label, dialog.value),
 });</textarea>
       </div>
       <iframe class="example-frame" src="example.html?c=inputDialog" width="290" height="195" scrolling="no" frameborder="0" loading="lazy" title="InputDialog live example"></iframe>
@@ -1274,6 +1609,13 @@ pnl.add(new Dial({ x: 125, y: 95, size: 65, label: 'RETURN', readout: 'raw', dec
       ta.style.height = ta.scrollHeight + 'px';
     }
     resize();
+
+    // Run the textarea's code once the iframe has loaded
+    fr.addEventListener('load', function () {
+      if (fr.contentWindow) {
+        fr.contentWindow.postMessage({ type: 'run', code: ta.value }, '*');
+      }
+    });
 
     // Debounced postMessage to the iframe
     var timer;

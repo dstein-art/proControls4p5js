@@ -1,0 +1,1 @@
+{ "width": 200, "height": 150, "elements": [ { "type": "AnalogSlider", "name": "vol", "x": 10, "y": 10 } ] }

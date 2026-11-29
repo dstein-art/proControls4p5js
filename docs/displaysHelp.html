@@ -779,6 +779,7 @@
       <a href="advancedHelp.html#themes">Themes &amp; Styles</a>
       <a href="advancedHelp.html#events">Events</a>
       <a href="advancedHelp.html#lfo">LFO</a>
+      <a href="upgrading.html">Upgrading to 0.9</a>
     </div>
   </div>
   <span class="sep">·</span>
@@ -853,6 +854,19 @@
     <h2>Displays</h2>
     <p class="desc">Read-only meters and animated displays driven by assigning <code>.value</code> each frame, plus interactive data views (<a href="#listView">ListView</a>, <a href="#gridView">GridView</a>, <a href="#heatMapView">HeatMapView</a>) for browsing and selecting structured data.</p>
 
+    <h3>Common to every display</h3>
+    <table class="opts">
+      <thead><tr><th>Name</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td><code>.value</code></td><td>Get/set. The meter level, the Markup text, or the selected row / cell of a view. Each section lists its shape.</td></tr>
+        <tr><td><code>.visible</code><br><code>.show()</code><br><code>.hide()</code></td><td>Show or hide the control. <code>show()</code> and <code>hide()</code> return the control. The option <code>visible: false</code> starts it hidden.</td></tr>
+        <tr><td><code>.disabled</code></td><td>Option and property. A disabled control is drawn dimmed, ignores the mouse and fires no events.</td></tr>
+        <tr><td><code>.on(event, fn)</code><br><code>.off(event, [fn])</code><br><code>.once(event, fn)</code></td><td>Add or remove event handlers. Each returns the control. Handlers get <code>(value, control)</code>. See each control's <strong>Events</strong> table. The options listed there (<code>onChange: fn</code> and so on) are shortcuts for <code>on('change', fn)</code>.</td></tr>
+        <tr><td><code>.destroy()</code></td><td>Removes the control for good. <code>remove()</code> with no argument still works as an alias.</td></tr>
+      </tbody>
+    </table>
+    <div class="note"><strong>Displays and panel.values:</strong> display-only controls (LEDMeter, ADSRDisplay, StatusPanel, ConsolePanel, TimeGraphPanel) have no events. Meters, Markup and the data views are left out of <code>panel.values</code>, even when they are in a panel.</div>
+
     <h2 id="vumeter">VUMeter <span class="tag ext">Display</span></h2>
     <p class="desc">Extends <strong>AnalogSlider</strong>. Overlays a segmented LED column (green → yellow → red) with peak hold on top of the fader track. Drive it each frame by assigning <code>.value</code> from audio analysis.</p>
 
@@ -870,6 +884,18 @@
         <tr><td>colorMid</td><td>string</td><td>'#cccc00'</td><td>Segment color for 60–85%.</td></tr>
         <tr><td>colorHigh</td><td>string</td><td>'#cc2200'</td><td>Segment color for the top 15%.</td></tr>
         <tr><td>showFader</td><td>boolean</td><td>true</td><td><code>false</code> = hide the fader cap entirely for a pure display meter.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Value</h3>
+    <p class="desc"><code>vu.value</code> is a number from <code>min</code> to <code>max</code> (0–1 by default). A VUMeter is left out of <code>panel.values</code>.</p>
+
+    <h3>Events</h3>
+    <table class="opts">
+      <thead><tr><th>Event</th><th>Option</th><th>Arguments</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td>change</td><td>onChange</td><td>(value, control)</td><td>Inherited from AnalogSlider. Fires while the person drags the fader. Setting <code>.value</code> in code fires nothing.</td></tr>
+        <tr><td>release</td><td>onRelease</td><td>(value, control)</td><td>Fires when the person lets go of the fader.</td></tr>
       </tbody>
     </table>
 
@@ -910,6 +936,18 @@
       </tbody>
     </table>
 
+    <h3>Value</h3>
+    <p class="desc"><code>vuDial.value</code> is a number from <code>min</code> to <code>max</code> (0–1 by default). A VUDial is left out of <code>panel.values</code>.</p>
+
+    <h3>Events</h3>
+    <table class="opts">
+      <thead><tr><th>Event</th><th>Option</th><th>Arguments</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td>change</td><td>onChange</td><td>(value, control)</td><td>Inherited from Dial. Fires while the person turns the knob. Setting <code>.value</code> in code fires nothing.</td></tr>
+        <tr><td>release</td><td>onRelease</td><td>(value, control)</td><td>Fires when the person lets go of the knob.</td></tr>
+      </tbody>
+    </table>
+
     <h3>Example</h3>
     <div class="example-row">
       <div class="live-editor">
@@ -944,8 +982,18 @@
         <tr><td>digitH</td><td>number</td><td>26</td><td>Height of each digit. Segment thickness scales with this.</td></tr>
         <tr><td>digitGap</td><td>number</td><td>4</td><td>Gap between digits. Decimal point is centered here.</td></tr>
         <tr><td>ledColor</td><td>string</td><td>null</td><td>LED color. <code>null</code> uses <code>theme.capIndicator</code>.</td></tr>
+        <tr><td>min, max</td><td>number</td><td>0, 1</td><td>Range of <code>value</code>. Used by the <code>'percent'</code> and <code>'db'</code> readouts.</td></tr>
+        <tr><td>value</td><td>number</td><td>min</td><td>Starting value.</td></tr>
+        <tr><td>visible</td><td>boolean</td><td>true</td><td><code>false</code> starts the meter hidden. Use <code>show()</code> / <code>hide()</code> later.</td></tr>
+        <tr><td>disabled</td><td>boolean</td><td>false</td><td><code>true</code> draws the meter dimmed.</td></tr>
       </tbody>
     </table>
+
+    <h3>Value</h3>
+    <p class="desc"><code>display.value</code> is a number. Set it each frame. LEDMeter is left out of <code>panel.values</code>.</p>
+
+    <h3>Events</h3>
+    <p class="desc">None. LEDMeter only displays.</p>
 
     <h3>Example</h3>
     <div class="example-row">
@@ -984,9 +1032,14 @@
         <tr><td>release</td><td>number</td><td>0.3</td><td>Release time.</td></tr>
         <tr><td>envelopeColor</td><td>string</td><td>null</td><td>Line and fill tint. <code>null</code> uses <code>theme.capIndicator</code>.</td></tr>
         <tr><td>label</td><td>string</td><td>''</td><td>Label drawn below the panel.</td></tr>
+        <tr><td>visible</td><td>boolean</td><td>true</td><td><code>false</code> starts the display hidden. Use <code>show()</code> / <code>hide()</code> later.</td></tr>
+        <tr><td>disabled</td><td>boolean</td><td>false</td><td><code>true</code> draws the display dimmed.</td></tr>
         <tr><td>theme</td><td>object</td><td>{}</td><td>Partial theme override. See <a href="#themes">Themes</a>.</td></tr>
       </tbody>
     </table>
+
+    <h3>Events</h3>
+    <p class="desc">None. ADSRDisplay only displays, and it is left out of <code>panel.values</code>. Change <code>attack</code>, <code>decay</code>, <code>sustain</code> or <code>release</code> at any time to redraw it.</p>
 
     <h3>Visual layout</h3>
     <p class="desc">Attack, Decay, and Release are displayed proportionally across 70% of the plot width. The sustain hold occupies the remaining 30% as a fixed visual segment. <strong>A</strong>, <strong>D</strong>, <strong>S</strong>, <strong>R</strong> labels appear below each segment; dashed dividers mark the phase boundaries.</p>
@@ -1027,7 +1080,9 @@
         <tr><td>fontSize</td><td>number</td><td>12</td><td>Base font size in pixels. Headings scale relative to this.</td></tr>
         <tr><td>padding</td><td>number</td><td>10</td><td>Inner padding on all sides.</td></tr>
         <tr><td>lineSpacing</td><td>number</td><td>1.5</td><td>Line-height multiplier applied to <code>fontSize</code>.</td></tr>
-        <tr><td>onClick</td><td>function</td><td>null</td><td><code>onClick(url[, control])</code> — called on any click. <code>url</code> is the link's URL string when a link is clicked, or <code>null</code> when clicking non-link text.</td></tr>
+        <tr><td>onClick</td><td>function</td><td>null</td><td>Shortcut for <code>on('click', fn)</code>. See <strong>Events</strong> below.</td></tr>
+        <tr><td>visible</td><td>boolean</td><td>true</td><td><code>false</code> starts the panel hidden. Use <code>show()</code> / <code>hide()</code> later.</td></tr>
+        <tr><td>disabled</td><td>boolean</td><td>false</td><td><code>true</code> draws the panel dimmed and ignores clicks and scrolling.</td></tr>
         <tr><td>theme</td><td>object</td><td>{}</td><td>Partial theme override. See <a href="#themes">Themes</a>.</td></tr>
       </tbody>
     </table>
@@ -1037,7 +1092,16 @@
       <thead><tr><th>Property</th><th>Type</th><th>Description</th></tr></thead>
       <tbody>
         <tr><td>text</td><td>string (get/set)</td><td>Current markup source. Setting resets scroll to top.</td></tr>
+        <tr><td>value</td><td>string (get/set)</td><td>Same as <code>text</code>. Markup is left out of <code>panel.values</code>.</td></tr>
         <tr><td>scrollY</td><td>number (get/set)</td><td>Current vertical scroll offset in pixels. Clamped to valid range automatically.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Events</h3>
+    <table class="opts">
+      <thead><tr><th>Event</th><th>Option</th><th>Arguments</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td>click</td><td>onClick</td><td>(href, control)</td><td>Fires on any click in the panel. <code>href</code> is the link's URL when a link is clicked, or <code>null</code> for a click elsewhere. While a <code>click</code> handler is set, links do not open by themselves; the URL is shown in a small popup and your handler decides. With no handler, clicking a valid link opens it in a new tab.</td></tr>
       </tbody>
     </table>
 
@@ -1085,14 +1149,15 @@ A hardware-inspired UI library for [[https://p5js.org|p5.js]].
 == Usage ==
 # Add the script tag
 # Call ''new AnalogSlider()''
-# Wire up '''onChange'''
+# Listen with '''ctrl.on()'''
 
 ----
 : '''''Scroll for more'''''
-This panel supports '''bold''', ''italic'', and '''''bold italic''''' text inline with normal paragraphs. Long lines wrap automatically within the panel width.\`,
-  onClick: (href) => {
-    if (href) window.open(href, '_blank');
-  },
+This panel supports '''bold''', ''italic'', and '''''bold italic''''' text inline with normal paragraphs. Long lines wrap automatically within the panel width.`,
+});
+
+doc.on('click', (href, control) => {
+  if (href) window.open(href, '_blank');
 });</textarea>
       </div>
       <iframe class="example-frame" src="example.html?c=markup&s=black" width="280" height="220" scrolling="no" frameborder="0" loading="lazy" title="Markup live example"></iframe>
@@ -1123,6 +1188,8 @@ This panel supports '''bold''', ''italic'', and '''''bold italic''''' text inlin
         <tr><td>maxMessages</td><td>number</td><td>100</td><td>Maximum number of messages retained. Oldest messages are dropped when the buffer is full.</td></tr>
         <tr><td>timestamps</td><td>boolean</td><td>true</td><td>Prefix each message with a <code>[HH:MM:SS]</code> timestamp. Set to <code>false</code> to suppress.</td></tr>
         <tr><td>intercept</td><td>string[]</td><td><code>['log','warn','error','info']</code></td><td>The <code>console</code> methods to intercept. Pass a subset to limit capture, e.g. <code>['error','warn']</code>.</td></tr>
+        <tr><td>visible</td><td>boolean</td><td>true</td><td><code>false</code> starts the panel hidden. Messages are still collected.</td></tr>
+        <tr><td>disabled</td><td>boolean</td><td>false</td><td><code>true</code> draws the panel dimmed and ignores the mouse.</td></tr>
         <tr><td>theme</td><td>object</td><td>{}</td><td>Partial theme override. See <a href="#themes">Themes</a>.</td></tr>
       </tbody>
     </table>
@@ -1133,7 +1200,8 @@ This panel supports '''bold''', ''italic'', and '''''bold italic''''' text inlin
       <tbody>
         <tr><td><code>.clear()</code></td><td>Clears all messages and resets scroll. Same as clicking the CLR button.</td></tr>
         <tr><td><code>.messages</code></td><td>Read-only getter. Returns a shallow copy of the message array. Each entry is <code>{ type, text, time, count }</code>; <code>count</code> is ≥ 1 when consecutive identical messages have been collapsed.</td></tr>
-        <tr><td><code>.remove()</code></td><td>Removes the panel and restores all intercepted <code>console</code> methods to their originals.</td></tr>
+        <tr><td><code>.destroy()</code></td><td>Removes the panel for good and restores all intercepted <code>console</code> methods to their originals. <code>.remove()</code> still works as an alias.</td></tr>
+        <tr><td><code>.visible</code><br><code>.show()</code><br><code>.hide()</code></td><td>Hide the panel without losing its messages, and show it again.</td></tr>
         <tr><td><code>.minimized</code></td><td>Get/set. When <code>true</code> the panel collapses to just the title bar.</td></tr>
         <tr><td><code>.label</code></td><td>Read/write. Text shown in the title bar.</td></tr>
         <tr><td><code>.resizable</code></td><td>Read/write. Enables or disables the resize grip at runtime.</td></tr>
@@ -1141,6 +1209,9 @@ This panel supports '''bold''', ''italic'', and '''''bold italic''''' text inlin
         <tr><td><code>.movable</code></td><td>Read/write. Enables or disables title-bar dragging at runtime.</td></tr>
       </tbody>
     </table>
+
+    <h3>Events</h3>
+    <p class="desc">None. ConsolePanel only displays, and it is left out of <code>panel.values</code>.</p>
 
     <h3>Global helpers</h3>
     <p class="desc" style="margin-bottom:10px;">For quick use, two standalone functions manage a single shared ConsolePanel without you needing to hold a reference to it. The panel is created the first time <code>openConsolePanel()</code> is called and reused on every subsequent call — the log history is preserved across open/close cycles.</p>
@@ -1153,7 +1224,7 @@ This panel supports '''bold''', ''italic'', and '''''bold italic''''' text inlin
         </tr>
         <tr>
           <td><code>closeConsolePanel()</code></td>
-          <td>Hides the panel (<code>visible = false</code>). The object and all its log data are preserved — calling <code>openConsolePanel()</code> again brings it back exactly as it was.</td>
+          <td>Hides the panel, the same as calling <code>hide()</code> on it. The object and all its log data are preserved — calling <code>openConsolePanel()</code> again brings it back exactly as it was.</td>
         </tr>
       </tbody>
     </table>
@@ -1197,7 +1268,7 @@ console.warn('Reused on every open call');
       </tbody>
     </table>
 
-    <div class="note"><strong>Console passthrough:</strong> intercepted methods still call the original browser console functions, so DevTools output is unaffected. Call <code>.remove()</code> to fully restore the originals.</div>
+    <div class="note"><strong>Console passthrough:</strong> intercepted methods still call the original browser console functions, so DevTools output is unaffected. Call <code>.destroy()</code> to fully restore the originals.</div>
 
     <h3>Example</h3>
     <div class="example-row">
@@ -1244,6 +1315,8 @@ for (let i = 0; i &lt; 5; i++) console.log('redraw tick');</textarea>
         <tr><td>resizable</td><td>boolean</td><td>true</td><td>Show a resize grip in the bottom-right corner.</td></tr>
         <tr><td>minimizable</td><td>boolean</td><td>true</td><td>Show a −/+ toggle button to collapse the panel to just the title bar.</td></tr>
         <tr><td>minimized</td><td>boolean</td><td>false</td><td>Initial minimized state.</td></tr>
+        <tr><td>visible</td><td>boolean</td><td>true</td><td><code>false</code> starts the panel hidden. Use <code>show()</code> / <code>hide()</code> later.</td></tr>
+        <tr><td>disabled</td><td>boolean</td><td>false</td><td><code>true</code> draws the panel dimmed and ignores the mouse.</td></tr>
         <tr><td>theme</td><td>object</td><td>{}</td><td>Partial theme override. See <a href="#themes">Themes</a>.</td></tr>
       </tbody>
     </table>
@@ -1257,9 +1330,13 @@ for (let i = 0; i &lt; 5; i++) console.log('redraw tick');</textarea>
         <tr><td><code>.autoAdjustY</code></td><td>Get or set whether the Y axis auto-fits to the data range (<code>true</code>) or uses fixed bounds (<code>false</code>).</td></tr>
         <tr><td><code>.data</code></td><td>Read-only getter. Returns a shallow copy of the current data array.</td></tr>
         <tr><td><code>.minimized</code></td><td>Get/set. Collapses the panel to just the title bar when <code>true</code>.</td></tr>
-        <tr><td><code>.visible</code></td><td>Get/set. Hides the panel and suppresses events when <code>false</code>.</td></tr>
+        <tr><td><code>.visible</code><br><code>.show()</code><br><code>.hide()</code></td><td>Hide the panel and show it again. <code>push()</code> still records data while it is hidden.</td></tr>
+        <tr><td><code>.destroy()</code></td><td>Removes the panel for good.</td></tr>
       </tbody>
     </table>
+
+    <h3>Events</h3>
+    <p class="desc">None. TimeGraphPanel only displays, and it is left out of <code>panel.values</code>.</p>
 
     <h3>Example — single variable</h3>
     <div class="live-example">
@@ -1319,7 +1396,8 @@ for (let i = 0; i &lt; 5; i++) console.log('redraw tick');</textarea>
         <tr><td>x, y</td><td>number</td><td>auto</td><td>Canvas position. When both are omitted, the panel anchors to the bottom-left of the canvas and resizes with it. Provide both to position manually.</td></tr>
         <tr><td>width</td><td>number</td><td>auto</td><td>Panel width in pixels. When using auto-positioning, defaults to canvas width.</td></tr>
         <tr><td>height</td><td>number</td><td>24</td><td>Panel height in pixels. A minimal bar showing all metrics.</td></tr>
-        <tr><td>visible</td><td>boolean</td><td>true</td><td>Initial visibility. Set to <code>false</code> to hide the panel; toggle with <code>panel.visible = true/false</code>.</td></tr>
+        <tr><td>visible</td><td>boolean</td><td>true</td><td>Initial visibility. Set to <code>false</code> to start hidden; use <code>show()</code> / <code>hide()</code> later.</td></tr>
+        <tr><td>disabled</td><td>boolean</td><td>false</td><td><code>true</code> draws the bar dimmed. It ignores the mouse either way.</td></tr>
       </tbody>
     </table>
 
@@ -1327,11 +1405,15 @@ for (let i = 0; i &lt; 5; i++) console.log('redraw tick');</textarea>
     <table class="opts">
       <thead><tr><th>Name</th><th>Description</th></tr></thead>
       <tbody>
-        <tr><td><code>.visible</code></td><td>Get/set panel visibility. When <code>false</code> the panel and all its metrics stop updating.</td></tr>
+        <tr><td><code>.visible</code><br><code>.show()</code><br><code>.hide()</code></td><td>Get/set panel visibility. When hidden the panel and all its metrics stop updating.</td></tr>
+        <tr><td><code>.destroy()</code></td><td>Removes the panel for good.</td></tr>
         <tr><td><code>.width</code></td><td>Panel width in pixels. Auto-updated when auto-positioning is active and canvas is resized.</td></tr>
         <tr><td><code>.height</code></td><td>Panel height in pixels — read-only in this version.</td></tr>
       </tbody>
     </table>
+
+    <h3>Events</h3>
+    <p class="desc">None. StatusPanel only displays, and it is left out of <code>panel.values</code>.</p>
 
     <h3>Displayed metrics</h3>
     <ul style="font-size:14px;color:var(--muted);line-height:1.8;padding-left:20px;">
@@ -1363,14 +1445,15 @@ const status = new StatusPanel({
 });
 
 // Can hide/show at runtime
-// status.visible = false;</textarea>
+// status.hide();
+// status.show();</textarea>
     </div>
 
     <h3>Tips</h3>
     <ul style="font-size:14px;color:var(--muted);line-height:1.8;padding-left:20px;">
       <li>StatusPanel does not participate in event handling — it's purely informational.</li>
       <li>Frame time (Δt) varies slightly frame-to-frame. A sustained red warning means your draw() loop or event handlers are doing heavy work.</li>
-      <li>Disable the panel during performance testing to avoid the overhead of rendering its own text — set <code>status.visible = false</code>.</li>
+      <li>Disable the panel during performance testing to avoid the overhead of rendering its own text — call <code>status.hide()</code>.</li>
       <li>Heap memory grows as you create more controls; it resets when you reload the page.</li>
     </ul>
   </section>
@@ -1391,8 +1474,9 @@ const status = new StatusPanel({
         <tr><td>fontSize</td><td>number</td><td>12</td><td>Text size in pixels. Row height is computed as <code>fontSize × 1.6</code>.</td></tr>
         <tr><td>padding</td><td>number</td><td>8</td><td>Padding from the panel edges in pixels.</td></tr>
         <tr><td>items</td><td>array</td><td>[]</td><td>Array of strings to display. Trigger re-render by reassigning (e.g., <code>lv.items = newList</code>).</td></tr>
-        <tr><td>onSelect</td><td>function</td><td>null</td><td><code>onSelect({item, index}[, control])</code> — called when a row is clicked.</td></tr>
-        <tr><td>onRelease</td><td>function</td><td>null</td><td><code>onRelease({item, index}[, control])</code> — called on mouse/touch release after a row click.</td></tr>
+        <tr><td>onSelect<br>onChange<br>onPress<br>onRelease</td><td>function</td><td>null</td><td>Shortcuts for <code>on('select', fn)</code> and so on. See <strong>Events</strong> below.</td></tr>
+        <tr><td>visible</td><td>boolean</td><td>true</td><td><code>false</code> starts the list hidden. Use <code>show()</code> / <code>hide()</code> later.</td></tr>
+        <tr><td>disabled</td><td>boolean</td><td>false</td><td><code>true</code> draws the list dimmed, ignores the mouse and fires no events.</td></tr>
 </tbody>
     </table>
 
@@ -1400,9 +1484,22 @@ const status = new StatusPanel({
     <table class="opts">
       <thead><tr><th>Property</th><th>Description</th></tr></thead>
       <tbody>
+        <tr><td><code>.value</code></td><td>Get/set the selected row as <code>{ item, index }</code>, or <code>null</code> when nothing is selected. Set it with an index, an item, or <code>null</code>. Setting it fires no events. ListView is left out of <code>panel.values</code>.</td></tr>
         <tr><td><code>.items</code></td><td>Get/set the array of strings. Resets scroll and selection when assigned.</td></tr>
         <tr><td><code>.selectedIdx</code></td><td>Get/set the index of the selected row (−1 = none). Clamped to valid range and scrolls into view.</td></tr>
         <tr><td><code>.scrollY</code></td><td>Get/set the vertical scroll offset in pixels. Automatically clamped to the valid range.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Events</h3>
+    <p class="desc">Every handler gets <code>(value, control)</code>, where <code>value</code> is <code>{ item, index }</code>.</p>
+    <table class="opts">
+      <thead><tr><th>Event</th><th>Option</th><th>Arguments</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td>press</td><td>onPress</td><td>(value, control)</td><td>Fires when the person presses a row.</td></tr>
+        <tr><td>change</td><td>onChange</td><td>(value, control)</td><td>Fires when a different row is selected.</td></tr>
+        <tr><td>select</td><td>onSelect</td><td>(value, control)</td><td>Fires on every row click, even on the row that is already selected.</td></tr>
+        <tr><td>release</td><td>onRelease</td><td>(value, control)</td><td>Fires when the mouse or touch is let go after pressing a row.</td></tr>
       </tbody>
     </table>
 
@@ -1410,7 +1507,7 @@ const status = new StatusPanel({
     <table class="opts">
       <thead><tr><th>Gesture</th><th>Effect</th></tr></thead>
       <tbody>
-        <tr><td><strong>Click</strong></td><td>Select the row under the mouse. Fires <code>onSelect</code> callback.</td></tr>
+        <tr><td><strong>Click</strong></td><td>Select the row under the mouse. Fires <code>press</code>, then <code>change</code> (if the row is new), then <code>select</code>; <code>release</code> follows on mouse up.</td></tr>
         <tr><td><strong>Hover</strong></td><td>Highlight the row under the mouse with a subtle tint.</td></tr>
         <tr><td><strong>Mouse wheel</strong></td><td>Scroll vertically. Scrollbar appears when content overflows the panel height.</td></tr>
         <tr><td><strong>Scrollbar drag</strong></td><td>Drag the scrollbar thumb to navigate quickly.</td></tr>
@@ -1423,7 +1520,7 @@ const status = new StatusPanel({
   x: 20, y: 15,
   width: 240, height: 160,
   items: ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon', 'Zeta', 'Eta', 'Theta'],
-  onSelect: ({item, index}) => console.log('selected:', index, item),
+  onSelect: ({ item, index }, control) => console.log('selected:', index, item),
 });</textarea>
       <iframe class="example-frame" src="example.html?c=listView&s=black" width="300" height="220" scrolling="no" frameborder="0" loading="lazy" title="ListView live example"></iframe>
     </div>
@@ -1445,8 +1542,9 @@ const status = new StatusPanel({
         <tr><td>fontSize</td><td>number</td><td>12</td><td>Text size in pixels. Header height is <code>fontSize × 1.8</code>; row height is <code>fontSize × 1.6</code>.</td></tr>
         <tr><td>padding</td><td>number</td><td>8</td><td>Padding from the panel edges and between cells in pixels.</td></tr>
         <tr><td>items</td><td>array</td><td>[]</td><td>Array of objects. All items must have the same keys. Column names and widths are derived from the first object. Assign to trigger re-render.</td></tr>
-        <tr><td>onSelect</td><td>function</td><td>null</td><td><code>onSelect({item, index}[, control])</code> — called when a row is clicked. <code>item</code> is the row object.</td></tr>
-        <tr><td>onRelease</td><td>function</td><td>null</td><td><code>onRelease({item, index}[, control])</code> — called on mouse/touch release after a row click.</td></tr>
+        <tr><td>onSelect<br>onChange<br>onPress<br>onRelease</td><td>function</td><td>null</td><td>Shortcuts for <code>on('select', fn)</code> and so on. See <strong>Events</strong> below.</td></tr>
+        <tr><td>visible</td><td>boolean</td><td>true</td><td><code>false</code> starts the grid hidden. Use <code>show()</code> / <code>hide()</code> later.</td></tr>
+        <tr><td>disabled</td><td>boolean</td><td>false</td><td><code>true</code> draws the grid dimmed, ignores the mouse and fires no events.</td></tr>
 </tbody>
     </table>
 
@@ -1455,13 +1553,14 @@ const status = new StatusPanel({
       <li><strong>Auto-sized columns:</strong> Each column width is computed from the header text and all cell values, with padding applied.</li>
       <li><strong>Static header:</strong> The header row stays pinned at the top and does not scroll vertically with the data.</li>
       <li><strong>Horizontal scrolling:</strong> When the total width of all columns exceeds the panel width, a horizontal scrollbar appears at the bottom.</li>
-      <li><strong>Row selection:</strong> Click a row to select it (highlighted with a tinted background). The <code>onSelect</code> callback fires with the item and index.</li>
+      <li><strong>Row selection:</strong> Click a row to select it (highlighted with a tinted background). The <code>select</code> event fires with <code>{ item, index }</code>.</li>
     </ul>
 
     <h3>Properties</h3>
     <table class="opts">
       <thead><tr><th>Property</th><th>Description</th></tr></thead>
       <tbody>
+        <tr><td><code>.value</code></td><td>Get/set the selected row as <code>{ item, index }</code>, or <code>null</code> when nothing is selected. <code>item</code> is the row object. Set it with an index, a row object, or <code>null</code>. Setting it fires no events. GridView is left out of <code>panel.values</code>.</td></tr>
         <tr><td><code>.items</code></td><td>Get/set the array of objects. Resets scroll and selection when assigned. Column widths are recomputed on first draw.</td></tr>
         <tr><td><code>.selectedIdx</code></td><td>Get/set the index of the selected row (−1 = none). Clamped to valid range and scrolls into view.</td></tr>
         <tr><td><code>.scrollY</code></td><td>Get/set the vertical scroll offset in pixels. Automatically clamped to the valid range.</td></tr>
@@ -1469,11 +1568,23 @@ const status = new StatusPanel({
       </tbody>
     </table>
 
+    <h3>Events</h3>
+    <p class="desc">Same as ListView. Every handler gets <code>(value, control)</code>, where <code>value</code> is <code>{ item, index }</code> and <code>item</code> is the row object.</p>
+    <table class="opts">
+      <thead><tr><th>Event</th><th>Option</th><th>Arguments</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td>press</td><td>onPress</td><td>(value, control)</td><td>Fires when the person presses a row.</td></tr>
+        <tr><td>change</td><td>onChange</td><td>(value, control)</td><td>Fires when a different row is selected.</td></tr>
+        <tr><td>select</td><td>onSelect</td><td>(value, control)</td><td>Fires on every row click, even on the row that is already selected.</td></tr>
+        <tr><td>release</td><td>onRelease</td><td>(value, control)</td><td>Fires when the mouse or touch is let go after pressing a row.</td></tr>
+      </tbody>
+    </table>
+
     <h3>Interaction</h3>
     <table class="opts">
       <thead><tr><th>Gesture</th><th>Effect</th></tr></thead>
       <tbody>
-        <tr><td><strong>Click</strong></td><td>Select the row under the mouse. Fires <code>onSelect</code> callback.</td></tr>
+        <tr><td><strong>Click</strong></td><td>Select the row under the mouse. Fires <code>press</code>, then <code>change</code> (if the row is new), then <code>select</code>; <code>release</code> follows on mouse up.</td></tr>
         <tr><td><strong>Hover</strong></td><td>Highlight the row under the mouse with a subtle tint.</td></tr>
         <tr><td><strong>Mouse wheel</strong></td><td>Scroll vertically (main data rows). The header stays fixed.</td></tr>
         <tr><td><strong>Vertical scrollbar</strong></td><td>Drag to scroll rows up/down. Appears on the right when data overflows vertically.</td></tr>
@@ -1492,7 +1603,7 @@ const status = new StatusPanel({
     { name: 'Gamma',   type: 'saw',    freq: 880 },
     { name: 'Delta',   type: 'noise',  freq: 110 },
   ],
-  onSelect: ({item, index}) => console.log('selected row', index, item.name),
+  onSelect: ({ item, index }, control) => console.log('selected row', index, item.name),
 });</textarea>
       <iframe class="example-frame" src="example.html?c=gridView&s=black" width="420" height="240" scrolling="no" frameborder="0" loading="lazy" title="GridView live example"></iframe>
     </div>
@@ -1518,7 +1629,9 @@ const status = new StatusPanel({
         <tr><td>colorMetric</td><td>string</td><td>null</td><td>Optional field to sum for cell color. Values are mapped across <code>colorRange</code> — useful for showing change or performance alongside size.</td></tr>
         <tr><td>colorRange</td><td>string[]</td><td>null</td><td>Color stops for the <code>colorMetric</code> gradient. Any number of CSS color strings, lerped between stops. E.g., <code>['red','gray','green']</code> maps min → red, midpoint → gray, max → green.</td></tr>
         <tr><td>items</td><td>array</td><td>[]</td><td>Array of objects with keys matching <code>fields</code>, <code>areaMetric</code>, and optionally <code>colorMetric</code>. Trigger re-render by reassigning (e.g., <code>hm.items = newData</code>).</td></tr>
-        <tr><td>onSelect</td><td>function</td><td>null</td><td><code>onSelect({path, value, items}[, control])</code> — called when clicking a leaf-level cell. <code>path</code> is an array of values drilled to, <code>value</code> is the sum, <code>items</code> are matching raw rows.</td></tr>
+        <tr><td>onSelect<br>onChange<br>onPress<br>onRelease</td><td>function</td><td>null</td><td>Shortcuts for <code>on('select', fn)</code> and so on. See <strong>Events</strong> below.</td></tr>
+        <tr><td>visible</td><td>boolean</td><td>true</td><td><code>false</code> starts the heatmap hidden. Use <code>show()</code> / <code>hide()</code> later.</td></tr>
+        <tr><td>disabled</td><td>boolean</td><td>false</td><td><code>true</code> draws the heatmap dimmed, ignores the mouse and fires no events.</td></tr>
       </tbody>
     </table>
 
@@ -1526,7 +1639,20 @@ const status = new StatusPanel({
     <table class="opts">
       <thead><tr><th>Property</th><th>Description</th></tr></thead>
       <tbody>
+        <tr><td><code>.value</code></td><td>Get the selected cell as <code>{ path, value, items }</code>, or <code>null</code> when no deepest-level cell is selected. Set <code>null</code> to clear the selection. HeatMapView is left out of <code>panel.values</code>.</td></tr>
         <tr><td><code>.items</code></td><td>Get/set the array of data objects. Resets drill path and all state when assigned.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Events</h3>
+    <p class="desc">Every handler gets <code>(value, control)</code>, where <code>value</code> is <code>{ path, value, items }</code>: <code>path</code> is the array of group values drilled to, <code>value</code> is the cell's sum, and <code>items</code> are the matching raw rows. These events fire only for cells at the deepest level; clicking a higher cell drills down instead.</p>
+    <table class="opts">
+      <thead><tr><th>Event</th><th>Option</th><th>Arguments</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td>press</td><td>onPress</td><td>(value, control)</td><td>Fires when the person presses a cell.</td></tr>
+        <tr><td>change</td><td>onChange</td><td>(value, control)</td><td>Fires when a different cell is selected.</td></tr>
+        <tr><td>select</td><td>onSelect</td><td>(value, control)</td><td>Fires on every cell click, even on the cell that is already selected.</td></tr>
+        <tr><td>release</td><td>onRelease</td><td>(value, control)</td><td>Fires when the mouse or touch is let go after pressing a cell.</td></tr>
       </tbody>
     </table>
 
@@ -1534,7 +1660,7 @@ const status = new StatusPanel({
     <table class="opts">
       <thead><tr><th>Gesture</th><th>Effect</th></tr></thead>
       <tbody>
-        <tr><td><strong>Click cell</strong></td><td>If not at the deepest level, drill down to show sub-groups. If at deepest level, select the cell and fire <code>onSelect</code> callback.</td></tr>
+        <tr><td><strong>Click cell</strong></td><td>If not at the deepest level, drill down to show sub-groups. If at deepest level, select the cell and fire <code>press</code>, <code>change</code> (if the cell is new) and <code>select</code>.</td></tr>
         <tr><td><strong>Right-click</strong></td><td>Pop back one drill level. Disabled at root level.</td></tr>
         <tr><td><strong>Click breadcrumb</strong></td><td>Jump directly to any drill depth (e.g., click "cars" in "All › cars › ford" to jump back to the product level).</td></tr>
         <tr><td><strong>Hover</strong></td><td>Cell borders highlight with <code>theme.hoverGlow</code>. Selected cells show <code>theme.capIndicator</code> border.</td></tr>
@@ -1565,7 +1691,7 @@ const hm = new HeatMapView({
   colorRange:  ['red', 'gray', 'green'],
   items: portfolio,
   label: 'Portfolio by Sector',
-  onSelect: ({path, value}) => console.log(path.join(' > '), value),
+  onSelect: ({ path, value }, control) => console.log(path.join(' > '), value),
 });</textarea>
       <iframe class="example-frame" src="example.html?c=heatMapView&s=black" width="420" height="300" scrolling="no" frameborder="0" loading="lazy" title="HeatMapView live example"></iframe>
     </div>
@@ -1613,7 +1739,7 @@ const hm = new HeatMapView({
   areaMetric: 'quantity',
   items: dowJonesData,
   label: 'Market Cap by Sector',
-  onSelect: ({path, value, items}) => console.log(path.join(' > '), '$' + (value / 1e12).toFixed(1) + 'T'),
+  onSelect: ({ path, value, items }, control) => console.log(path.join(' > '), '$' + (value / 1e12).toFixed(1) + 'T'),
 });</textarea>
       <iframe class="example-frame" src="example.html?c=heatMapView_dow&s=black" width="420" height="300" scrolling="no" frameborder="0" loading="lazy" title="HeatMapView Dow Jones example"></iframe>
     </div>

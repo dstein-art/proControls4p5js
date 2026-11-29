@@ -370,6 +370,54 @@
       border-radius: var(--radius);
     }
 
+    /* ── Live examples ── */
+    .example-row {
+      display: flex;
+      gap: 16px;
+      align-items: flex-start;
+      margin: 10px 0 0;
+    }
+    .example-row .example-frame { flex-shrink: 0; display: block; }
+    .live-editor {
+      flex: 1 1 0;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .live-hint {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: #0077cc0d;
+      border: 1px solid #0077cc33;
+      border-bottom: none;
+      border-radius: var(--radius) var(--radius) 0 0;
+      padding: 4px 10px;
+      font-family: 'Fira Code', 'Cascadia Code', monospace;
+    }
+    .live-code {
+      background: var(--code-bg);
+      border: 1px solid #2a2a38;
+      border-radius: 0 0 var(--radius) var(--radius);
+      padding: 14px 16px;
+      font: 13px/1.5 'Fira Code', 'Cascadia Code', monospace;
+      color: var(--code-text);
+      resize: none;
+      width: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
+      white-space: pre;
+      field-sizing: content;
+      outline: none;
+    }
+    .live-code:focus { border-color: #0077cc88; }
+    @media (max-width: 768px) {
+      .example-row { flex-direction: column; }
+      .example-row .example-frame { align-self: center; }
+    }
+
     /* ── Notes ── */
     .note {
       background: #f0f7ff;
@@ -555,6 +603,7 @@
       <a href="advancedHelp.html#themes">Themes &amp; Styles</a>
       <a href="advancedHelp.html#events">Events</a>
       <a href="advancedHelp.html#lfo">LFO</a>
+      <a href="upgrading.html">Upgrading to 0.9</a>
     </div>
   </div>
   <span class="sep">·</span>
@@ -603,17 +652,67 @@
     <div class="note" style="margin:0 0 0">
       <strong>New here?</strong> See the <a href="gettingStarted.html">Getting Started</a> page for
       HTML setup, script tags, a minimal sketch, and the common options table.
+      <strong>Upgrading from 0.8?</strong> See <a href="upgrading.html">Upgrading to 0.9</a> for the breaking changes.
     </div>
   </section>
 
   <hr>
   <!-- TOC -->
   <div class="toc">
+    <a href="upgrading.html">Upgrading to 0.9</a>
+    <a href="#namespace">ProControls</a>
     <a href="#data-binding">Data Binding</a>
     <a href="#saving-data">Saving Data</a>
     <a href="#themes">Themes &amp; Styles</a>
     <a href="#events">Events</a>
+    <a href="#names">Names &amp; Values</a>
+    <a href="#visibility">Show, Disable, Destroy</a>
+    <a href="#drawing">Drawing Order</a>
+    <a href="#step-angles">Step &amp; Angles</a>
+    <a href="#properties">Interface Designers</a>
+    <a href="#load-panel">loadPanel</a>
+    <a href="#messages">Messages</a>
     <a href="#lfo">LFO</a>
+  </div>
+
+  <!-- ═════════════════════════════════════════════════════════════════════════════════ -->
+  <!-- PROCONTROLS NAMESPACE -->
+  <!-- ═════════════════════════════════════════════════════════════════════════════════ -->
+
+  <section id="namespace">
+    <h2>The ProControls namespace</h2>
+    <p class="desc">The global <code>ProControls</code> object holds the library-wide settings and helpers. Use it instead of the older global functions.</p>
+
+    <table class="opts">
+      <thead><tr><th>Member</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td>ProControls.style</td><td>The style for controls made from now on: <code>'black'</code>, <code>'stainless'</code>, <code>'white'</code>, <code>'brushed'</code>, <code>'red'</code>, <code>'blue'</code>, <code>'yellow'</code>, <code>'dimpled'</code>. An unknown name warns and leaves the style as it was. See <a href="#themes">Themes</a>.</td></tr>
+        <tr><td>ProControls.background()</td><td>Fills the canvas with the style's background, with texture for <code>'brushed'</code>, <code>'stainless'</code> and <code>'dimpled'</code>. Optional: plain <code>background()</code> works too.</td></tr>
+        <tr><td>ProControls.draw()</td><td>Draws every control not yet drawn this frame. Use it to put controls under your own artwork. See <a href="#drawing">Drawing order</a>.</td></tr>
+        <tr><td>ProControls.reset()</td><td>Forgets every control and resets auto-placement. Call it before rebuilding all controls.</td></tr>
+        <tr><td>ProControls.loadPanel(data)</td><td>Builds a Panel from an interface description. Same as the global <code>loadPanel()</code>. See <a href="#load-panel">loadPanel</a>.</td></tr>
+        <tr><td>ProControls.panels</td><td>Interface files by name, as text or objects. <code>loadPanel('name')</code> looks here first.</td></tr>
+        <tr><td>ProControls.version</td><td>The library version, <code>'0.9.0'</code>.</td></tr>
+        <tr><td>ProControls.themes</td><td>The built-in style colors, keyed by style name.</td></tr>
+        <tr><td>ProControls.classes</td><td>Every control class, keyed by class name: <code>{ AnalogSlider, Dial, … }</code>.</td></tr>
+      </tbody>
+    </table>
+
+    <pre><code><span class="fn">ProControls</span>.style = <span class="str">'black'</span>;
+
+<span class="kw">function</span> <span class="fn">setup</span>() {
+  <span class="fn">createCanvas</span>(<span class="num">400</span>, <span class="num">300</span>);
+  <span class="kw">new</span> <span class="fn">Dial</span>({ label: <span class="str">'Freq'</span> });
+}
+
+<span class="kw">function</span> <span class="fn">draw</span>() {
+  <span class="fn">ProControls</span>.<span class="fn">background</span>();
+}</code></pre>
+
+    <div class="note"><strong>Aliases:</strong> <code>ControlStyle = 'black'</code>, <code>proControlBackground()</code> and <code>proControlReset()</code> still work. They are the same as <code>ProControls.style</code>, <code>ProControls.background()</code> and <code>ProControls.reset()</code>.</div>
+  </section>
+
+  <hr>
 
 
   <!-- ═════════════════════════════════════════════════════════════════════════════════ -->
@@ -623,7 +722,7 @@
 
   <section id="data-binding">
     <h2>Data Binding <span class="tag ext">Experimental</span></h2>
-    <p class="desc">Two-way reactive data binding between controls and JavaScript objects. When bound, controls and data stay synchronized automatically — no manual onChange handlers needed.</p>
+    <p class="desc">Two-way reactive data binding between controls and JavaScript objects. When bound, controls and data stay synchronized automatically — no <code>on('change')</code> handlers needed.</p>
 
     <div class="note"><strong>Experimental API:</strong> This feature is experimental and subject to change. Feedback is welcome at <a href="mailto:learnProControls@gmail.com">learnProControls@gmail.com</a>.</div>
 
@@ -632,7 +731,7 @@
     <ul style="color: var(--muted); margin: 16px 0 0 20px; line-height: 1.8;">
       <li><strong>Control → Data:</strong> When the user moves a slider, the bound data updates automatically</li>
       <li><strong>Data → Control:</strong> When you modify the bound data, the control display updates automatically</li>
-      <li><strong>No manual onChange:</strong> Everything stays in sync without callback wiring</li>
+      <li><strong>No change handlers:</strong> Everything stays in sync without event wiring</li>
     </ul>
 
     <h3>Single-data controls</h3>
@@ -646,16 +745,16 @@ slider.<span class="fn">bind</span>(config, <span class="str">'volume'</span>);<
     <h3>Multi-data controls</h3>
     <p class="desc">Container and array-based controls automatically match field names:</p>
     <pre><code><span class="kw">const</span> data = { bass: <span class="num">0.3</span>, mid: <span class="num">0.5</span>, treble: <span class="num">0.7</span> };
-<span class="kw">const</span> multiSlider = <span class="kw">new</span> <span class="fn">MultiSlider</span>({ names: [<span class="str">'bass'</span>, <span class="str">'mid'</span>, <span class="str">'treble'</span>] });
+<span class="kw">const</span> multiSlider = <span class="kw">new</span> <span class="fn">MultiSlider</span>({ sliders: { bass: <span class="num">0</span>, mid: <span class="num">0</span>, treble: <span class="num">0</span> } });
 multiSlider.<span class="fn">bind</span>(data);  <span class="cmt">// Auto-matches property names</span></code></pre>
 
     <p class="desc">For multi-data controls, property names in your data object must match the control's internal field names:</p>
     <ul style="color: var(--muted); margin: 16px 0 0 20px; line-height: 1.8;">
-      <li><strong>Panel:</strong> Match child control <code>name</code> properties</li>
-      <li><strong>MultiSlider:</strong> Match <code>names</code> array</li>
-      <li><strong>GridPad:</strong> Match <code>names</code> array (row names)</li>
+      <li><strong>Panel:</strong> Match child control <code>name</code> properties (default names are lowerCamel — see <a href="#names">Names</a>)</li>
+      <li><strong>MultiSlider / MultiDial:</strong> Match the slider or dial names (the keys of <code>sliders</code> / <code>dials</code>)</li>
+      <li><strong>GridPad:</strong> Bind one field to the whole grid: <code>gridPad.bind(data, 'pattern')</code></li>
       <li><strong>XYPad:</strong> Use <code>x</code> and <code>y</code> properties</li>
-      <li><strong>RangeSlider:</strong> Use <code>min</code> and <code>max</code> properties</li>
+      <li><strong>RangeSlider:</strong> Use <code>lo</code> and <code>hi</code> properties (its <code>.value</code> is <code>{ low, high }</code>, but bound data keeps <code>lo</code> / <code>hi</code>)</li>
       <li><strong>GridView:</strong> Bind to array; columns must match object property names</li>
     </ul>
 
@@ -683,19 +782,17 @@ panel.<span class="fn">add</span>(bass);
 panel.<span class="fn">bind</span>(audioConfig);  <span class="cmt">// Bind panel - auto-matches all children</span></code></pre>
 
     <h3>Example: GridPad drum pattern</h3>
-    <pre><code><span class="kw">const</span> drumPattern = {
-  kick: [<span class="num">1</span>, <span class="num">0</span>, <span class="num">1</span>, <span class="num">0</span>, <span class="num">1</span>, <span class="num">0</span>, <span class="num">1</span>, <span class="num">0</span>],
-  snare: [<span class="num">0</span>, <span class="num">1</span>, <span class="num">0</span>, <span class="num">1</span>, <span class="num">0</span>, <span class="num">1</span>, <span class="num">0</span>, <span class="num">1</span>],
-  hihat: [<span class="num">1</span>, <span class="num">1</span>, <span class="num">1</span>, <span class="num">1</span>, <span class="num">1</span>, <span class="num">1</span>, <span class="num">1</span>, <span class="num">1</span>]
+    <pre><code><span class="kw">const</span> drums = {
+  pattern: [
+    [<span class="num">1</span>, <span class="num">0</span>, <span class="num">1</span>, <span class="num">0</span>, <span class="num">1</span>, <span class="num">0</span>, <span class="num">1</span>, <span class="num">0</span>],  <span class="cmt">// kick</span>
+    [<span class="num">0</span>, <span class="num">1</span>, <span class="num">0</span>, <span class="num">1</span>, <span class="num">0</span>, <span class="num">1</span>, <span class="num">0</span>, <span class="num">1</span>],  <span class="cmt">// snare</span>
+    [<span class="num">1</span>, <span class="num">1</span>, <span class="num">1</span>, <span class="num">1</span>, <span class="num">1</span>, <span class="num">1</span>, <span class="num">1</span>, <span class="num">1</span>]   <span class="cmt">// hihat</span>
+  ]
 };
 
-<span class="kw">let</span> gridPad = <span class="kw">new</span> <span class="fn">GridPad</span>({
-  names: [<span class="str">'kick'</span>, <span class="str">'snare'</span>, <span class="str">'hihat'</span>],  <span class="cmt">// Must match pattern keys</span>
-  rows: <span class="num">3</span>,
-  cols: <span class="num">8</span>
-});
+<span class="kw">let</span> gridPad = <span class="kw">new</span> <span class="fn">GridPad</span>({ rows: <span class="num">3</span>, cols: <span class="num">8</span> });
 
-gridPad.<span class="fn">bind</span>(drumPattern);</code></pre>
+gridPad.<span class="fn">bind</span>(drums, <span class="str">'pattern'</span>);  <span class="cmt">// drums.pattern is the grid (same as gridPad.value)</span></code></pre>
 
     <h3>How it works</h3>
     <p class="desc">Data binding uses <code>Object.defineProperty</code> to install reactive getters and setters directly on your data object:</p>
@@ -779,8 +876,15 @@ panel.<span class="fn">bind</span>(myData);
   }
 }
 
-<span class="cmt">// Persist on every change</span>
-panel.onChange = () => localStorage.<span class="fn">setItem</span>(<span class="str">'synthPreset'</span>, JSON.<span class="fn">stringify</span>(myData));</code></pre>
+<span class="cmt">// Persist on every change — the panel hears every child</span>
+panel.<span class="fn">on</span>(<span class="str">'change'</span>, () => localStorage.<span class="fn">setItem</span>(<span class="str">'synthPreset'</span>, JSON.<span class="fn">stringify</span>(myData)));</code></pre>
+
+    <h3>Without binding: panel.values</h3>
+    <p class="desc"><code>panel.values</code> reads every value as <code>{ name: value }</code>, and writing it sets only the names you list. That is enough to save and load without <code>bind()</code>. Writing values fires no events.</p>
+    <pre><code><span class="fn">saveJSON</span>(panel.values, <span class="str">'preset'</span>);       <span class="cmt">// { cutoff: 800, resonance: 0.3, waveform: 'Saw' }</span>
+
+panel.values = { cutoff: <span class="num">1200</span> };         <span class="cmt">// change one control, quietly</span>
+panel.<span class="fn">set</span>(<span class="str">'waveform'</span>, <span class="str">'Square'</span>);         <span class="cmt">// same thing, one name at a time</span></code></pre>
 
     <div class="note"><strong>localStorage limit:</strong> ~5 MB per origin, strings only. Fine for any number of control values. Not shared across browsers or devices — use JSON file export for that.</div>
 
@@ -794,9 +898,10 @@ panel.onChange = () => localStorage.<span class="fn">setItem</span>(<span class=
 
   <section id="themes">
     <h2>Themes &amp; Styles</h2>
-    <p class="desc">Set <code>ControlStyle</code> before creating controls. The style is captured at construction time, so controls built before a change keep their original look.</p>
+    <p class="desc">Set <code>ProControls.style</code> before creating controls. The style is captured at construction time, so controls built before a change keep their original look. An unknown style name warns once and leaves the style as it was.</p>
 
-    <pre><code>ControlStyle = <span class="str">'brushed'</span>; <span class="cmt">// before any new controls</span></code></pre>
+    <pre><code><span class="fn">ProControls</span>.style = <span class="str">'brushed'</span>; <span class="cmt">// before any new controls</span>
+<span class="fn">ControlStyle</span> = <span class="str">'brushed'</span>;      <span class="cmt">// alias — still works</span></code></pre>
 
     <h3>Built-in styles</h3>
     <div class="swatches">
@@ -837,8 +942,8 @@ panel.onChange = () => localStorage.<span class="fn">setItem</span>(<span class=
       </div>
     </div>
 
-    <h3>proControlBackground()</h3>
-    <p class="desc">Use instead of p5's <code>background()</code>. Fills the canvas with the style color. <code>'brushed'</code> and <code>'stainless'</code> also draw per-row texture overlays via the native Canvas 2D API.</p>
+    <h3>ProControls.background()</h3>
+    <p class="desc">Fills the canvas with the style color. It is optional: p5's plain <code>background()</code> works too. <code>'brushed'</code>, <code>'stainless'</code> and <code>'dimpled'</code> also draw texture overlays via the native Canvas 2D API. <code>proControlBackground()</code> still works as an alias.</p>
 
     <table class="opts" style="margin-top:10px">
       <thead><tr><th>Style</th><th>Texture</th></tr></thead>
@@ -854,13 +959,13 @@ panel.onChange = () => localStorage.<span class="fn">setItem</span>(<span class=
     </table>
 
     <h3>Runtime style switching</h3>
-    <p class="desc">Rebuild controls with <code>proControlReset()</code> when switching styles. The <a href="demo.html" target="_blank">Live Demo</a> uses a <code>Selector</code> to cycle all styles.</p>
+    <p class="desc">Rebuild controls with <code>ProControls.reset()</code> when switching styles. The <a href="demo.html" target="_blank">Live Demo</a> uses a <code>Selector</code> to cycle all styles. <code>Object.keys(ProControls.themes)</code> lists every style name.</p>
     <pre><code><span class="kw">const</span> STYLES = [<span class="str">'black'</span>, <span class="str">'white'</span>, <span class="str">'brushed'</span>, <span class="str">'red'</span>];
 <span class="kw">let</span> currentStyle = <span class="str">'black'</span>;
 
 <span class="kw">function</span> <span class="fn">buildControls</span>() {
-  <span class="fn">proControlReset</span>();
-  ControlStyle = currentStyle;
+  <span class="fn">ProControls</span>.<span class="fn">reset</span>();
+  <span class="fn">ProControls</span>.style = currentStyle;
   mySlider = <span class="kw">new</span> <span class="fn">AnalogSlider</span>({ value: mySlider?.value ?? <span class="num">0.5</span> });
 }</code></pre>
 
@@ -895,17 +1000,370 @@ panel.onChange = () => localStorage.<span class="fn">setItem</span>(<span class=
 
   <section id="events">
     <h2>Events</h2>
-    <p class="desc">All mouse, wheel, touch events, and rendering are handled automatically by the library. No event functions and no draw loop are needed in your sketch. <code>touch-action: none</code> is applied to the canvas automatically to prevent iOS scroll conflicts.</p>
+    <p class="desc">Listen to a control with <code>on(event, fn)</code>. Every value event calls <code>fn(value, control)</code>: the new value, then the control that fired. Mouse, wheel and touch input, and drawing, are handled by the library — your sketch needs no <code>mousePressed()</code> or draw code for controls.</p>
 
-    <div class="note"><strong>Nothing to wire up.</strong> Just create controls — they start receiving events and drawing themselves immediately. Call <code>.remove()</code> when done.</div>
+    <pre><code><span class="kw">const</span> vol = <span class="kw">new</span> <span class="fn">AnalogSlider</span>({ label: <span class="str">'Vol'</span> });
+
+vol.<span class="fn">on</span>(<span class="str">'change'</span>, (value, control) => <span class="fn">print</span>(control.name, value));  <span class="cmt">// while it moves</span>
+vol.<span class="fn">on</span>(<span class="str">'release'</span>, value => <span class="fn">saveSetting</span>(value));                 <span class="cmt">// when let go</span></code></pre>
+
+    <h3>on, off, once</h3>
+    <table class="opts">
+      <thead><tr><th>Method</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td>on(event, fn)</td><td>Adds a handler. An event can have several handlers; they run in the order added.</td></tr>
+        <tr><td>off(event, fn)</td><td>Removes that handler. <code>off(event)</code> removes every handler for the event; <code>off()</code> removes all of them.</td></tr>
+        <tr><td>once(event, fn)</td><td>Adds a handler that runs only the first time the event fires.</td></tr>
+      </tbody>
+    </table>
+    <p class="desc" style="margin-top:14px">All three return the control, so calls can be chained: <code>dial.on('change', a).on('release', b)</code>. They work on every control and every panel.</p>
+
+    <h3>Event names</h3>
+    <p class="desc"><code>change</code> fires while the value moves. <code>release</code> fires when the person lets go — on every control. Buttons and pads, which don't move, also fire <code>press</code>, and <code>change</code> when the press gives them a new value.</p>
+    <table class="opts">
+      <thead><tr><th>Event</th><th>Fired by</th></tr></thead>
+      <tbody>
+        <tr><td>change</td><td>Every interactive control, while its value changes. Switch, IconButton (toggle), GridPad, TagSelector, Menu and the views fire it when a press changes the value. LFO fires it every frame.</td></tr>
+        <tr><td>release</td><td>Every interactive control, when the person lets go.</td></tr>
+        <tr><td>press</td><td>Switch, IconButton, GridPad, TagSelector, Menu / PopupMenu, ListView / GridView / HeatMapView, PianoPad.</td></tr>
+        <tr><td>click</td><td>IconButton, when let go over the button. Markup, with the link address (or <code>null</code>).</td></tr>
+        <tr><td>select</td><td>ListView, GridView, HeatMapView: every click on a row or cell, even the same one again.</td></tr>
+        <tr><td>hover</td><td>PianoPad: the key under the mouse, with state <code>'highlight'</code> or <code>'off'</code>.</td></tr>
+        <tr><td>changeX / changeY</td><td>XYPad, when that axis changes. The value is that axis's number.</td></tr>
+        <tr><td>button</td><td>MessageDialog, InputDialog, ModalPanel. Arguments: <code>(index, label, control)</code>.</td></tr>
+        <tr><td>submit</td><td>InputDialog <code>(text, control)</code>; ModalPanel <code>(values, modal)</code> when Save is clicked.</td></tr>
+      </tbody>
+    </table>
+    <p class="desc" style="margin-top:14px">Display-only controls (meters, LEDMeter, ADSRDisplay, Bevel, StatusPanel, ConsolePanel, TimeGraphPanel) fire no events. Disabled and destroyed controls fire nothing. Writing <code>.value</code> in code fires nothing either.</p>
+
+    <h3>Option shortcuts</h3>
+    <p class="desc">Options named <code>on</code> + event are shortcuts for <code>on()</code>: <code>onChange</code>, <code>onRelease</code>, <code>onPress</code>, <code>onClick</code>, <code>onSelect</code>, <code>onHover</code>, <code>onChangeX</code>, <code>onChangeY</code>, <code>onButton</code>, <code>onSubmit</code>. They take the same arguments.</p>
+    <pre><code><span class="kw">new</span> <span class="fn">Dial</span>({
+  label: <span class="str">'Freq'</span>, min: <span class="num">20</span>, max: <span class="num">2000</span>,
+  onChange:  (value, control) => osc.<span class="fn">freq</span>(value),
+  onRelease: (value, control) => <span class="fn">print</span>(<span class="str">'settled at'</span>, value),
+});</code></pre>
+
+    <div class="note"><strong>Retired:</strong> <code>ctrl.onChange = fn</code> (setting the property) still works but warns once. It now <em>adds</em> a handler next to the ones from <code>on()</code> instead of being the only callback. Write <code>ctrl.on('change', fn)</code> instead.</div>
+
+    <h3>Panels hear their children</h3>
+    <p class="desc"><code>change</code>, <code>release</code> and <code>press</code> bubble up to the control's panel. The panel's handler gets the <em>child's</em> value and the child, so you know which control moved. Read <code>panel.values</code> when you want everything. Every control has <code>.panel</code>: its panel, or <code>null</code>.</p>
+    <p class="desc">MultiSlider and MultiDial work the same way: their <code>change</code> passes the changed slider's value and that slider. The slider's <code>.panel</code> is the MultiSlider, so <code>control.panel.values</code> gives all of its values.</p>
+
+    <div class="example-row">
+      <div class="live-editor">
+        <div class="live-hint">editable — changes update the preview</div>
+        <textarea class="live-code" spellcheck="false">const synth = new Panel({
+  x: 10, y: 10, width: 300, height: 220,
+  label: 'SYNTH',
+});
+const freq = synth.add(new Dial({
+  x: 20, y: 20, size: 70,
+  min: 20, max: 2000, value: 440, step: 10,
+  label: 'Freq',
+}));
+synth.add(new Switch({
+  x: 150, y: 40, width: 52,
+  states: ['sine', 'saw'],
+  label: 'Wave',
+}));
+
+// Several handlers on one event
+freq.on('change', (value, control) => console.log(control.name, value));
+freq.once('release', value => console.log('first release at', value));
+
+// The panel hears every child
+synth.on('change', (value, control) => {
+  console.log(control.name, 'is now', value, synth.values);
+});</textarea>
+      </div>
+      <iframe class="example-frame" src="example.html?c=panel" width="320" height="240" scrolling="no" frameborder="0" loading="lazy" title="Events live example"></iframe>
+    </div>
+
+    <h3>Events declared as data</h3>
+    <p class="desc">Each class lists its events in a static <code>events</code> object, with a label, the argument names and a short help text. Interface designers read it to offer the right events.</p>
+    <pre><code>AnalogSlider.events
+<span class="cmt">// { change:  { label: 'While it moves', args: ['value', 'control'], help: '…' },</span>
+<span class="cmt">//   release: { label: 'When let go',    args: ['value', 'control'], help: '…' } }</span></code></pre>
+    <p class="desc">Asking for an event a class doesn't have warns once, with a hint:</p>
+    <pre><code>slider.<span class="fn">on</span>(<span class="str">'chnage'</span>, fn);
+<span class="cmt">// ProControls: AnalogSlider has no event 'chnage'. Did you mean 'change'?</span></code></pre>
 
     <h3>How it works</h3>
-    <p class="desc">Each control self-registers on construction into a shared array. Two <code>p5.prototype.registerMethod</code> hooks handle everything: a <code>'pre'</code> hook fires at the start of every frame to dispatch mouse/wheel/touch events; a <code>'post'</code> hook fires at the end of every frame and draws any control that wasn't already drawn explicitly that frame. This means you can still call <code>c.draw()</code> manually for z-order control — the post hook simply skips controls already rendered.</p>
+    <p class="desc">Each control self-registers on construction into a shared array. Two p5 hooks handle everything (p5 2.x add-on lifecycles, or <code>registerMethod</code> on p5 1.x): a pre-draw hook dispatches mouse, wheel and touch input at the start of every frame; a post-draw hook draws every control that wasn't already drawn that frame. <code>touch-action: none</code> is applied to the canvas automatically to prevent iOS scroll conflicts.</p>
 
     <h3>Coexisting with your own handlers</h3>
     <p class="desc">Registered library methods and sketch-level event functions both fire independently — they don't conflict. You can still define <code>mousePressed()</code> in your sketch for other logic.</p>
 
     <div class="note"><strong>Multi-touch:</strong> p5.js maps only the first touch to <code>mouseX/mouseY</code>, so only one control can be manipulated at a time. Two-finger gestures are unaffected.</div>
+  </section>
+
+  <hr>
+
+  <!-- ═════════════════════════════════════════════════════════════════════════════════ -->
+  <!-- NAMES & VALUES -->
+  <!-- ═════════════════════════════════════════════════════════════════════════════════ -->
+
+  <section id="names">
+    <h2>Names &amp; Values</h2>
+    <p class="desc">Every control has a <code>name</code>. Panels use it to find the control and as its key in <code>panel.values</code>.</p>
+
+    <h3>Default names are lowerCamel</h3>
+    <table class="opts">
+      <thead><tr><th>You write</th><th>Name</th></tr></thead>
+      <tbody>
+        <tr><td>name: 'cutoff'</td><td><code>cutoff</code> — an explicit name always wins</td></tr>
+        <tr><td>label: 'My Freq'</td><td><code>myFreq</code></td></tr>
+        <tr><td>label: 'VOL'</td><td><code>vol</code></td></tr>
+        <tr><td>no label</td><td><code>analogSlider1</code>, <code>dial2</code>, <code>vuMeter1</code> …</td></tr>
+      </tbody>
+    </table>
+    <div class="note"><strong>Changed in 0.9:</strong> names used to keep the label's capitals (<code>MyFreq</code>, <code>AnalogSlider1</code>). Lookups by the old style — <code>slider('MyFreq')</code>, <code>panel.MyFreq</code>, keys in <code>panel.values = { … }</code> — still find the control, with a one-time warning. The keys <code>panel.values</code> <em>returns</em> are the new names, so code reading <code>values.MyFreq</code> should read <code>values.myFreq</code>.</div>
+
+    <h3>Finding controls in a panel</h3>
+    <pre><code><span class="kw">const</span> mixer = <span class="kw">new</span> <span class="fn">Panel</span>({ label: <span class="str">'Mixer'</span> });
+mixer.<span class="fn">add</span>(<span class="kw">new</span> <span class="fn">Dial</span>({ label: <span class="str">'Freq'</span> }));
+mixer.<span class="fn">add</span>(<span class="kw">new</span> <span class="fn">AnalogSlider</span>({ label: <span class="str">'Gain'</span> }));
+
+mixer.freq                 <span class="cmt">// the Dial, by name</span>
+mixer[<span class="num">1</span>]                   <span class="cmt">// the AnalogSlider, by position</span>
+mixer.values               <span class="cmt">// { freq: 0, gain: 0 }</span>
+mixer.values = { gain: <span class="num">0.5</span> } <span class="cmt">// set only the names listed, no events</span>
+mixer.<span class="fn">set</span>(<span class="str">'freq'</span>, <span class="num">0.2</span>)      <span class="cmt">// same, returns the panel</span></code></pre>
+    <p class="desc">MultiSlider and MultiDial do the same for their sliders (<code>eq.lo</code>). A name that clashes with a panel member (<code>values</code>, <code>add</code>, <code>on</code>, <code>visible</code> …) warns once and is not set; give the control another name. See <a href="panelsHelp.html">Panel</a> for slots and swapping.</p>
+
+    <h3>.value on every control</h3>
+    <p class="desc">Read <code>.value</code> to get the current value; write it to set the control. Writing fires no events. Display-only controls (meters, bevels, dialogs, menus, views, panels inside panels) are left out of <code>panel.values</code>.</p>
+    <table class="opts">
+      <thead><tr><th>Control</th><th>.value</th></tr></thead>
+      <tbody>
+        <tr><td>AnalogSlider, Dial, LFO, meters</td><td>A number.</td></tr>
+        <tr><td>Switch</td><td>The current state's label. Set it by label or index. <code>sw.state</code> is the index.</td></tr>
+        <tr><td>Selector, SliderSelector</td><td>The selected option. Set it by option or index. <code>sel.state</code> is the index.</td></tr>
+        <tr><td>XYPad</td><td><code>{ x, y }</code></td></tr>
+        <tr><td>RangeSlider</td><td><code>{ low, high }</code></td></tr>
+        <tr><td>MultiSlider, MultiDial, Panel</td><td><code>{ name: value }</code>, same as <code>.values</code>.</td></tr>
+        <tr><td>GridPad</td><td>The 2-D grid, same as <code>.values</code>. <code>pad.lastCell</code> is <code>{ r, c, value, state }</code> for the last cell touched.</td></tr>
+        <tr><td>TagSelector</td><td>Array of selected tags. <code>tags.lastChange</code> is <code>{ added, removed }</code>.</td></tr>
+        <tr><td>IconButton</td><td><code>true</code> / <code>false</code> toggle state (momentary buttons: <code>false</code>).</td></tr>
+        <tr><td>Menu, PopupMenu</td><td>The last choice <code>{ label, path }</code>, or <code>null</code>.</td></tr>
+        <tr><td>ListView, GridView</td><td>The selected row <code>{ item, index }</code>, or <code>null</code>.</td></tr>
+        <tr><td>HeatMapView</td><td><code>{ path, value, items }</code>, or <code>null</code>.</td></tr>
+        <tr><td>PianoPad</td><td>The last key <code>{ note, midi, freq, octave, state }</code>, state <code>'on'</code> / <code>'off'</code>.</td></tr>
+        <tr><td>InputDialog</td><td>The text. MessageDialog: the label of the clicked button. Markup: its text.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <hr>
+
+  <!-- ═════════════════════════════════════════════════════════════════════════════════ -->
+  <!-- VISIBLE / DISABLED / DESTROY -->
+  <!-- ═════════════════════════════════════════════════════════════════════════════════ -->
+
+  <section id="visibility">
+    <h2>Show, Disable, Destroy</h2>
+    <p class="desc">Every control and panel has these.</p>
+    <table class="opts">
+      <thead><tr><th>Property / method</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td>visible</td><td><code>true</code> or <code>false</code>. A hidden control is not drawn and ignores the mouse, but keeps its value. Option <code>visible: false</code> starts it hidden.</td></tr>
+        <tr><td>show() / hide()</td><td>Set <code>visible</code>. Both return the control, so they can be chained.</td></tr>
+        <tr><td>disabled</td><td>Option and property. A disabled control keeps its value and place, is drawn dimmed, ignores mouse and keys, and fires no events. Code can still set <code>.value</code>.</td></tr>
+        <tr><td>destroy()</td><td>Removes the control for good: it stops drawing and responding, and leaves its panel. Destroying a panel destroys everything in it.</td></tr>
+        <tr><td>panel.remove(child)</td><td>Takes the child out of the panel <em>without</em> destroying it. It stops drawing until you add it to a panel again.</td></tr>
+      </tbody>
+    </table>
+    <p class="desc" style="margin-top:14px">A disabled panel makes all its children act disabled. Each child keeps its own <code>disabled</code> setting, so when the panel is enabled again they come back as they were.</p>
+
+    <div class="example-row">
+      <div class="live-editor">
+        <div class="live-hint">editable — changes update the preview</div>
+        <textarea class="live-code" spellcheck="false">const vol = new AnalogSlider({
+  x: 30, y: 15, height: 170, label: 'Vol',
+});
+const pan = new Dial({ x: 110, y: 30, label: 'Pan' });
+const mode = new Switch({
+  x: 230, y: 30, width: 60,
+  label: 'Pan is',
+  states: ['on', 'hidden', 'disabled'],
+});
+
+mode.on('change', value => {
+  pan.visible  = value !== 'hidden';
+  pan.disabled = value === 'disabled';
+});</textarea>
+      </div>
+      <iframe class="example-frame" src="example.html?c=panel" width="320" height="240" scrolling="no" frameborder="0" loading="lazy" title="Show and disable live example"></iframe>
+    </div>
+
+    <pre><code>pan.<span class="fn">hide</span>().disabled = <span class="kw">true</span>;   <span class="cmt">// hidden and disabled</span>
+mixer.<span class="fn">remove</span>(pan);               <span class="cmt">// out of the panel, not destroyed …</span>
+other.<span class="fn">add</span>(pan);                  <span class="cmt">// … so it can go into another one</span>
+pan.<span class="fn">destroy</span>();                   <span class="cmt">// gone for good</span></code></pre>
+
+    <div class="note"><strong>Changed in 0.9:</strong> <code>panel.remove()</code> and <code>ctrl.remove()</code> used to destroy. Now <code>ctrl.remove()</code> with no argument is an alias for <code>destroy()</code>, and <code>panel.remove(child)</code> only takes the child out.</div>
+  </section>
+
+  <hr>
+
+  <!-- ═════════════════════════════════════════════════════════════════════════════════ -->
+  <!-- DRAWING ORDER -->
+  <!-- ═════════════════════════════════════════════════════════════════════════════════ -->
+
+  <section id="drawing">
+    <h2>Drawing Order</h2>
+    <p class="desc">Each frame, your <code>draw()</code> runs first. When it ends, the library draws every control that wasn't drawn yet, in the order they were made. So by default controls sit on top of everything you draw.</p>
+    <p class="desc">Call <code>ProControls.draw()</code> to draw the controls earlier, at that point in your <code>draw()</code>. Anything you draw after it goes on top. The automatic pass then skips them, so nothing is drawn twice. Calling a single control's <code>draw()</code> works the same way for that control. It works on p5 1.x and 2.x.</p>
+
+    <div class="example-row">
+      <div class="live-editor">
+        <div class="live-hint">editable — changes update the preview</div>
+        <textarea class="live-code" spellcheck="false">let size;
+
+function setup() {
+  createCanvas(320, 240);
+  size = new Dial({
+    x: 20, y: 20, label: 'Size',
+    min: 20, max: 220, value: 140,
+  });
+}
+
+function draw() {
+  ProControls.background();
+  ProControls.draw();   // controls go under the circle
+  noFill();
+  stroke(255, 140, 0);
+  strokeWeight(6);
+  circle(width / 2, height / 2, size.value);
+}</textarea>
+      </div>
+      <iframe class="example-frame" src="example.html?c=panel" width="320" height="240" scrolling="no" frameborder="0" loading="lazy" title="Drawing order live example"></iframe>
+    </div>
+
+    <div class="note"><strong>GameObjects:</strong> the GameObjects library calls <code>ProControls.draw()</code> after it draws its world and before your <code>drawOnTop()</code>. Controls sit above the world, and <code>drawOnTop()</code> can still draw over them.</div>
+  </section>
+
+  <hr>
+
+  <!-- ═════════════════════════════════════════════════════════════════════════════════ -->
+  <!-- STEP & ANGLES -->
+  <!-- ═════════════════════════════════════════════════════════════════════════════════ -->
+
+  <section id="step-angles">
+    <h2>Step &amp; Angles</h2>
+    <h3>step</h3>
+    <p class="desc">AnalogSlider, Dial, RangeSlider, MultiSlider and MultiDial accept <code>step</code> next to <code>decimals</code>. The value snaps to multiples of <code>step</code>, counted from <code>min</code>. If you don't set <code>decimals</code>, the readout shows as many decimals as the step has.</p>
+    <pre><code><span class="kw">new</span> <span class="fn">Dial</span>({ label: <span class="str">'Freq'</span>, min: <span class="num">20</span>, max: <span class="num">2000</span>, step: <span class="num">10</span> });    <span class="cmt">// 20, 30, 40 …</span>
+<span class="kw">new</span> <span class="fn">AnalogSlider</span>({ label: <span class="str">'Mix'</span>, step: <span class="num">0.05</span> });             <span class="cmt">// readout shows 2 decimals</span></code></pre>
+
+    <h3>angleMode</h3>
+    <p class="desc">Controls no longer change your sketch's <code>angleMode()</code>. They draw in radians internally and put your mode back afterwards. Angles you give or read in code follow p5's current <code>angleMode</code>. Saved interface files (see <a href="#load-panel">loadPanel</a>) always use degrees.</p>
+  </section>
+
+  <hr>
+
+  <!-- ═════════════════════════════════════════════════════════════════════════════════ -->
+  <!-- INTERFACE DESIGNERS -->
+  <!-- ═════════════════════════════════════════════════════════════════════════════════ -->
+
+  <section id="properties">
+    <h2>For Interface Designers</h2>
+    <p class="desc">Every class describes its options in a static <code>properties</code> object, and its events in a static <code>events</code> object (see <a href="#events">Events</a>). Tools such as <a href="https://power5.cc" target="_blank">power5.cc</a>'s interface designer read them to build property sheets without knowing each class.</p>
+    <pre><code>AnalogSlider.properties.min
+<span class="cmt">// { kind: 'number', label: 'Min', def: 0 }</span>
+
+AnalogSlider.properties.scale
+<span class="cmt">// { kind: 'select', label: 'Scale', def: 'linear', options: ['linear', 'log'], help: 'log needs min above 0.' }</span>
+
+<span class="kw">for</span> (<span class="kw">const</span> [name, cls] <span class="kw">of</span> Object.<span class="fn">entries</span>(<span class="fn">ProControls</span>.classes)) {
+  <span class="fn">print</span>(name, Object.<span class="fn">keys</span>(cls.properties), Object.<span class="fn">keys</span>(cls.events));
+}</code></pre>
+
+    <table class="opts">
+      <thead><tr><th>Kind</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td>number</td><td>A number.</td></tr>
+        <tr><td>bool</td><td><code>true</code> or <code>false</code>.</td></tr>
+        <tr><td>color</td><td>A CSS color string such as <code>'#ff8800'</code>.</td></tr>
+        <tr><td>select</td><td>One of <code>options</code>.</td></tr>
+        <tr><td>text</td><td>A string. <code>list: true</code> means a list of words; <code>json: true</code> means it holds JSON (such as MultiSlider's <code>sliders</code>).</td></tr>
+        <tr><td>angle</td><td>An angle: degrees in interface files, the sketch's <code>angleMode</code> in code.</td></tr>
+      </tbody>
+    </table>
+    <p class="desc" style="margin-top:14px">Each entry also has a <code>label</code> for display, a default <code>def</code>, and sometimes a <code>help</code> text.</p>
+  </section>
+
+  <hr>
+
+  <!-- ═════════════════════════════════════════════════════════════════════════════════ -->
+  <!-- LOAD PANEL -->
+  <!-- ═════════════════════════════════════════════════════════════════════════════════ -->
+
+  <section id="load-panel">
+    <h2>loadPanel</h2>
+    <p class="desc"><code>loadPanel()</code> builds a Panel from an interface description, such as one saved by an interface designer. The panel has its controls as members by name.</p>
+    <pre><code><span class="kw">const</span> mixer = <span class="fn">loadPanel</span>(data);              <span class="cmt">// from an object</span>
+<span class="cmt">// or</span>
+<span class="kw">const</span> mixer = <span class="kw">await</span> <span class="fn">loadPanel</span>(<span class="str">'mixer'</span>);     <span class="cmt">// fetches interfaces/mixer.interface.json</span></code></pre>
+    <p class="desc">With a name, <code>loadPanel</code> first looks in <code>ProControls.panels[name]</code>. If the text is there, it builds the panel right away (no <code>await</code> needed). Otherwise it fetches <code>interfaces/name.interface.json</code> and returns a promise.</p>
+
+    <h3>File format</h3>
+    <pre><code>{
+  <span class="str">"width"</span>: <span class="num">280</span>, <span class="str">"height"</span>: <span class="num">200</span>,
+  <span class="str">"elements"</span>: [
+    { <span class="str">"type"</span>: <span class="str">"Dial"</span>, <span class="str">"name"</span>: <span class="str">"freq"</span>, <span class="str">"x"</span>: <span class="num">20</span>, <span class="str">"y"</span>: <span class="num">20</span>,
+      <span class="str">"min"</span>: <span class="num">20</span>, <span class="str">"max"</span>: <span class="num">2000</span>, <span class="str">"label"</span>: <span class="str">"Freq"</span>,
+      <span class="str">"events"</span>: [{ <span class="str">"on"</span>: <span class="str">"change"</span>, <span class="str">"call"</span>: <span class="str">"freqChanged"</span> }] },
+    { <span class="str">"type"</span>: <span class="str">"AnalogSlider"</span>, <span class="str">"name"</span>: <span class="str">"gain"</span>, <span class="str">"x"</span>: <span class="num">150</span>, <span class="str">"y"</span>: <span class="num">10</span>,
+      <span class="str">"height"</span>: <span class="num">150</span>, <span class="str">"disabled"</span>: <span class="kw">true</span> }
+  ]
+}</code></pre>
+    <ul style="color: var(--muted); margin: 16px 0 0 20px; line-height: 1.8;">
+      <li><code>type</code> is a class name from <code>ProControls.classes</code>. Unknown types warn and are skipped.</li>
+      <li>Any other keys are options for that control. <code>hidden: true</code> starts it hidden; <code>disabled: true</code> starts it disabled.</li>
+      <li><code>events</code> wire an event to a sketch function by name. The function is looked up when the event fires, so it can be defined later. It gets the usual <code>(value, control)</code>.</li>
+      <li>Angles are in degrees.</li>
+    </ul>
+
+    <div class="example-row">
+      <div class="live-editor">
+        <div class="live-hint">editable — changes update the preview</div>
+        <textarea class="live-code" spellcheck="false">ProControls.panels.mixer = {
+  x: 10, y: 10, width: 300, height: 220,
+  label: 'MIXER',
+  elements: [
+    { type: 'Dial', name: 'freq', x: 20, y: 20,
+      min: 20, max: 2000, value: 440, label: 'Freq',
+      events: [{ on: 'change', call: 'freqChanged' }] },
+    { type: 'AnalogSlider', name: 'gain', x: 160, y: 10,
+      height: 160, label: 'Gain' },
+  ],
+};
+
+// In a sketch this is a normal top-level function
+window.freqChanged = (value, control) => console.log('freq', value);
+
+const mixer = loadPanel('mixer');
+mixer.gain.value = 0.7;</textarea>
+      </div>
+      <iframe class="example-frame" src="example.html?c=panel" width="320" height="240" scrolling="no" frameborder="0" loading="lazy" title="loadPanel live example"></iframe>
+    </div>
+  </section>
+
+  <hr>
+
+  <!-- ═════════════════════════════════════════════════════════════════════════════════ -->
+  <!-- MESSAGES -->
+  <!-- ═════════════════════════════════════════════════════════════════════════════════ -->
+
+  <section id="messages">
+    <h2>Messages</h2>
+    <p class="desc">When something is wrong, ProControls writes one line to the browser console: what went wrong, then what to do. Each message is shown only once, however many frames repeat the mistake. Most are warnings; an error inside one of your event handlers is shown as an error, and the other handlers still run.</p>
+    <pre><code><span class="cmt">ProControls: AnalogSlider has no event 'chnage'. Did you mean 'change'?</span>
+<span class="cmt">ProControls: setting control.onChange = fn is being retired. Use control.on('change', fn) instead.</span>
+<span class="cmt">ProControls: 'MyFreq' is the old style of name. Use 'myFreq' instead; default names are now lowerCamel.</span>
+<span class="cmt">ProControls: there is no style 'blak', so the style was not changed. Use one of: black, stainless, …</span></code></pre>
   </section>
 
 
@@ -917,7 +1375,7 @@ panel.onChange = () => localStorage.<span class="fn">setItem</span>(<span class=
 
   <section id="lfo">
     <h2>LFO</h2>
-    <p class="desc">A <strong>low-frequency oscillator</strong> — a visual modulation source. It draws a live scope of its waveform with a playhead riding the current phase, and every frame it advances that phase from <code>millis()</code> (time-based, so it stays phase-accurate even when the frame rate dips), updates <code>value</code> to <code>−depth…+depth</code>, fires <code>onChange</code>, and drives any <code>modulate()</code> targets. Waveforms: <code>sine</code>, <code>triangle</code>, <code>saw</code>, <code>square</code>.</p>
+    <p class="desc">A <strong>low-frequency oscillator</strong> — a visual modulation source. It draws a live scope of its waveform with a playhead riding the current phase, and every frame it advances that phase from <code>millis()</code> (time-based, so it stays phase-accurate even when the frame rate dips), updates <code>value</code> to <code>−depth…+depth</code>, fires <code>'change'</code> with <code>(value, control)</code>, and drives any <code>modulate()</code> targets. Waveforms: <code>sine</code>, <code>triangle</code>, <code>saw</code>, <code>square</code>.</p>
 
     <div class="note"><strong>The scope is a meter, not the modulation.</strong> Its display refreshes at frame rate (~60fps), which is all the eye can see. To modulate <em>sound</em> faster than that, call <code>connectAudio()</code> — it wires a native Web Audio oscillator straight into the target parameter, so the modulation runs in the audio thread, sample-accurate, with no per-frame JavaScript and no 60/sec cap.</div>
 
@@ -944,7 +1402,7 @@ lfo.<span class="fn">modulate</span>(cutoff, <span class="str">'value'</span>, {
   <span class="kw">new</span> <span class="fn">Dial</span>({ label: <span class="str">'Depth'</span>, min: <span class="num">0</span>,   max: <span class="num">0.5</span>, value: <span class="num">0.5</span>, onChange: v => lfo.<span class="fn">setDepth</span>(v) });
 }
 
-<span class="kw">function</span> <span class="fn">draw</span>() { <span class="fn">proControlBackground</span>(); }
+<span class="kw">function</span> <span class="fn">draw</span>() { <span class="fn">ProControls</span>.<span class="fn">background</span>(); }
 
 <span class="kw">function</span> <span class="fn">mousePressed</span>() {
   <span class="kw">if</span> (!playing) {
@@ -969,7 +1427,7 @@ lfo.<span class="fn">modulate</span>(cutoff, <span class="str">'value'</span>, {
         <tr><td>phase</td><td><code>0</code></td><td>Starting phase, 0–1.</td></tr>
       </tbody>
     </table>
-    <p class="desc">Plus the common options (<code>x</code>, <code>y</code>, <code>label</code>, <code>name</code>, <code>onChange</code>, <code>theme</code>, <code>disabled</code>) — see <a href="gettingStarted.html">Getting Started</a>.</p>
+    <p class="desc">Plus the common options (<code>x</code>, <code>y</code>, <code>label</code>, <code>name</code>, <code>onChange</code>, <code>theme</code>, <code>disabled</code>, <code>visible</code>) — see <a href="gettingStarted.html">Getting Started</a>. Its only event is <code>'change'</code>, every frame while running.</p>
 
     <h3>Methods</h3>
     <table class="opts">

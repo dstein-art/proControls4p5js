@@ -583,6 +583,7 @@
       <a href="advancedHelp.html#themes">Themes &amp; Styles</a>
       <a href="advancedHelp.html#events">Events</a>
       <a href="advancedHelp.html#lfo">LFO</a>
+      <a href="upgrading.html">Upgrading to 0.9</a>
     </div>
   </div>
   <span class="sep">·</span>
@@ -605,6 +606,11 @@
 
 <div class="page">
 
+  <div class="note">
+    <strong>Upgrading from 0.8?</strong> Version 0.9 changes how events and <code>remove()</code> work.
+    See <a href="upgrading.html">Upgrading to 0.9</a> for a checklist and before-and-after code.
+  </div>
+
   <!-- HTML Setup -->
   <h2>1. Add the script tags</h2>
   <p class="desc">
@@ -618,7 +624,7 @@
 <span class="kw">&lt;script</span> src=<span class="str">"https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"</span><span class="kw">&gt;&lt;/script&gt;</span>
 
 <span class="cmt">&lt;!-- ProControls (CDN) --&gt;</span>
-<span class="kw">&lt;script</span> src=<span class="str">"https://cdn.jsdelivr.net/gh/dstein-art/proControls4p5js@v0.8.2/ProControls.js"</span><span class="kw">&gt;&lt;/script&gt;</span>
+<span class="kw">&lt;script</span> src=<span class="str">"https://cdn.jsdelivr.net/gh/dstein-art/proControls4p5js@v0.9.0/ProControls.js"</span><span class="kw">&gt;&lt;/script&gt;</span>
 
 <span class="cmt">&lt;!-- Your sketch --&gt;</span>
 <span class="kw">&lt;script</span> src=<span class="str">"sketch.js"</span><span class="kw">&gt;&lt;/script&gt;</span></code></pre>
@@ -632,14 +638,15 @@
   <!-- Minimal sketch -->
   <h2>2. Write your first sketch</h2>
   <p class="desc">
-    Set <code>ControlStyle</code> once before creating any controls. Create controls in <code>setup()</code>.
-    Call <code>proControlBackground()</code> at the top of <code>draw()</code> — controls render themselves
-    automatically after that via a built-in post hook. No event handlers needed.
+    Set <code>ProControls.style</code> once before creating any controls. Create controls in <code>setup()</code>.
+    Call <code>ProControls.background()</code> at the top of <code>draw()</code> to fill the canvas with the
+    style's background. Plain <code>background()</code> works too. Controls draw themselves after
+    <code>draw()</code> ends. No event handlers needed.
   </p>
   <pre><code><span class="cmt">// sketch.js</span>
-<span class="prop">ControlStyle</span> = <span class="str">'black'</span>;  <span class="cmt">// set before creating any controls</span>
-                          <span class="cmt">// options: 'black' 'stainless' 'white' 'brushed'</span>
-                          <span class="cmt">//          'red' 'blue' 'yellow' 'dimpled'</span>
+<span class="prop">ProControls</span>.style = <span class="str">'black'</span>;  <span class="cmt">// set before creating any controls</span>
+                              <span class="cmt">// options: 'black' 'stainless' 'white' 'brushed'</span>
+                              <span class="cmt">//          'red' 'blue' 'yellow' 'dimpled'</span>
 
 <span class="kw">let</span> vol, pan, pwr;
 
@@ -651,14 +658,32 @@
 }
 
 <span class="kw">function</span> <span class="fn">draw</span>() {
-  <span class="fn">proControlBackground</span>();  <span class="cmt">// fills canvas with the style's background colour</span>
+  <span class="prop">ProControls</span>.<span class="fn">background</span>();  <span class="cmt">// fills canvas with the style's background colour</span>
   <span class="cmt">// Controls draw themselves — nothing else needed here.</span>
 }
 
 <span class="cmt">// Reading values anywhere in draw():</span>
 <span class="cmt">// vol.value  → 0–1</span>
 <span class="cmt">// pan.value  → 0–1</span>
-<span class="cmt">// pwr.state  → 0 or 1</span></code></pre>
+<span class="cmt">// pwr.value  → 'OFF' or 'ON'   (pwr.state → 0 or 1)</span></code></pre>
+
+  <div class="note">
+    <strong>Aliases:</strong> <code>ControlStyle = 'black'</code>, <code>proControlBackground()</code> and
+    <code>proControlReset()</code> still work. They are the same as <code>ProControls.style</code>,
+    <code>ProControls.background()</code> and <code>ProControls.reset()</code>.
+  </div>
+
+  <!-- Values -->
+  <h3>Reading and setting values</h3>
+  <p class="desc">
+    Every control has <code>.value</code>. Read it to get the current value; write it to move the control.
+    Writing <code>.value</code> fires no events. Most controls hold a number. Some hold other shapes:
+    a <code>Switch</code> or <code>Selector</code> gives the chosen label, an <code>XYPad</code> gives
+    <code>{ x, y }</code>, a <code>RangeSlider</code> gives <code>{ low, high }</code>.
+  </p>
+  <pre><code>vol.value = <span class="num">0.8</span>;     <span class="cmt">// move the slider</span>
+pwr.value = <span class="str">'ON'</span>;    <span class="cmt">// set a Switch by label …</span>
+pwr.value = <span class="num">1</span>;       <span class="cmt">// … or by index</span></code></pre>
 
   <!-- Auto-placement -->
   <h3>Auto-placement</h3>
@@ -675,18 +700,63 @@
   <!-- Rebuilding -->
   <h3>Rebuilding controls at runtime</h3>
   <p class="desc">
-    Call <code>proControlReset()</code> before rebuilding all controls — for example when the user
+    Call <code>ProControls.reset()</code> before rebuilding all controls — for example when the user
     switches style. Read current values first to preserve them across the rebuild.
   </p>
   <pre><code><span class="kw">function</span> <span class="fn">buildControls</span>() {
-  <span class="fn">proControlReset</span>();              <span class="cmt">// clear old registrations</span>
-  ControlStyle = currentStyle;
+  <span class="prop">ProControls</span>.<span class="fn">reset</span>();           <span class="cmt">// clear old registrations</span>
+  <span class="prop">ProControls</span>.style = currentStyle;
   mySlider = <span class="kw">new</span> <span class="fn">AnalogSlider</span>({ value: mySlider?.value ?? <span class="num">0.5</span> });
 }</code></pre>
 
-  <!-- Removing -->
-  <h3>Removing a single control</h3>
-  <pre><code>mySlider.<span class="fn">remove</span>(); <span class="cmt">// deregisters from events; stop calling .draw() to remove visually</span></code></pre>
+  <!-- Events -->
+  <h2>3. React to changes</h2>
+  <p class="desc">
+    Call <code>on(event, fn)</code> to run code when a control changes. The function gets two arguments:
+    the new value and the control. <code>'change'</code> fires while the value moves.
+    <code>'release'</code> fires once when the person lets go.
+  </p>
+  <pre><code>vol.<span class="fn">on</span>(<span class="str">'change'</span>, (value, control) => {
+  <span class="fn">print</span>(control.name, value);   <span class="cmt">// "vol 0.42"</span>
+});
+vol.<span class="fn">on</span>(<span class="str">'release'</span>, value => <span class="fn">print</span>(<span class="str">'let go at'</span>, value));</code></pre>
+  <p class="desc">
+    The options <code>onChange</code> and <code>onRelease</code> are shortcuts for the same thing:
+  </p>
+  <pre><code>pan = <span class="kw">new</span> <span class="fn">Dial</span>({
+  label: <span class="str">'PAN'</span>,
+  onChange: (value, control) => <span class="fn">print</span>(value),
+});</code></pre>
+  <p class="desc">
+    See <a href="advancedHelp.html#events">Events</a> for every event name, <code>off()</code>, <code>once()</code> and panels.
+  </p>
+
+  <!-- Names -->
+  <h3>Names</h3>
+  <p class="desc">
+    Every control has a <code>name</code>. Panels use it to find controls (<code>panel.vol</code>) and as the key in
+    <code>panel.values</code>. If you don't set one, it comes from the label in lowerCamel:
+    label <code>'My Freq'</code> gives <code>myFreq</code>, label <code>'VOL'</code> gives <code>vol</code>.
+    A control with no label is named after its class: <code>analogSlider1</code>, <code>dial2</code>.
+  </p>
+
+  <!-- Show, hide, disable, destroy -->
+  <h2>4. Show, hide and remove controls</h2>
+  <p class="desc">
+    <code>hide()</code> takes a control off the screen and <code>show()</code> brings it back. It keeps its value
+    while hidden. <code>disabled = true</code> keeps the control on screen but dims it; it ignores the mouse
+    and fires no events. <code>destroy()</code> removes a control for good.
+  </p>
+  <pre><code>pan.<span class="fn">hide</span>();            <span class="cmt">// or pan.visible = false</span>
+pan.<span class="fn">show</span>();            <span class="cmt">// or pan.visible = true</span>
+pwr.disabled = <span class="kw">true</span>;  <span class="cmt">// dimmed, no input, no events</span>
+vol.<span class="fn">destroy</span>();         <span class="cmt">// gone for good</span>
+
+<span class="kw">new</span> <span class="fn">Dial</span>({ label: <span class="str">'FX'</span>, visible: <span class="kw">false</span> });   <span class="cmt">// start hidden</span></code></pre>
+  <div class="note">
+    <strong>Changed in 0.9:</strong> <code>ctrl.remove()</code> with no argument is the same as <code>destroy()</code>.
+    <code>panel.remove(child)</code> only takes the child out of the panel; it is not destroyed and can be added again.
+  </div>
 
   <hr>
 
@@ -700,13 +770,15 @@
       <tr><td>y</td><td>number</td><td>auto</td><td>Top edge of the control in canvas pixels. Omit to use auto-placement.</td></tr>
       <tr><td>min</td><td>number</td><td>0</td><td>Minimum value of the range.</td></tr>
       <tr><td>max</td><td>number</td><td>1</td><td>Maximum value of the range.</td></tr>
-      <tr><td>value</td><td>number</td><td>min</td><td>Initial value. Writable at any time via <code>ctrl.value = v</code>.</td></tr>
+      <tr><td>value</td><td>number</td><td>min</td><td>Initial value. Read or write it at any time with <code>ctrl.value</code>. Some controls hold other shapes (a label, <code>{ x, y }</code>, <code>{ low, high }</code>).</td></tr>
+      <tr><td>step</td><td>number</td><td>0</td><td>Sliders and dials: snap the value to multiples of <code>step</code>. <code>0</code> means no snapping. The readout shows as many decimals as the step unless you set <code>decimals</code>.</td></tr>
       <tr><td>label</td><td>string</td><td>''</td><td>Text label drawn on the control.</td></tr>
-      <tr><td>name</td><td>string</td><td>auto</td><td>Identifier used as a field key in composite controls (e.g. <code>MultiSlider.values</code>). Resolution order: (1) explicit <code>name</code> option, (2) label with spaces and punctuation removed (<code>"My Freq"</code> → <code>"MyFreq"</code>), (3) <code>ClassName</code> + auto-incrementing counter (<code>"AnalogSlider1"</code>). Readable and writable at any time via <code>ctrl.name</code>.</td></tr>
+      <tr><td>name</td><td>string</td><td>auto</td><td>How code finds the control: <code>panel.name</code> and the keys of <code>panel.values</code>. Resolution order: (1) explicit <code>name</code> option, (2) label in lowerCamel (<code>"My Freq"</code> → <code>"myFreq"</code>), (3) class name in lowerCamel + counter (<code>"analogSlider1"</code>). Readable and writable at any time via <code>ctrl.name</code>.</td></tr>
       <tr><td>scale</td><td>string</td><td>'linear'</td><td><code>'linear'</code> or <code>'log'</code>. Log requires <code>min &gt; 0</code>. Affects dragging, scrolling, and tick labels.</td></tr>
-      <tr><td>disabled</td><td>boolean</td><td>false</td><td>Draws a translucent overlay and blocks all interaction.</td></tr>
-      <tr><td>onChange</td><td>function</td><td>null</td><td>Called with the new value whenever it changes during interaction.</td></tr>
-      <tr><td>onRelease</td><td>function</td><td>null</td><td>Called once with the final value on mouse/touch release.</td></tr>
+      <tr><td>visible</td><td>boolean</td><td>true</td><td><code>false</code> starts the control hidden. Also a property; see <code>show()</code> / <code>hide()</code>.</td></tr>
+      <tr><td>disabled</td><td>boolean</td><td>false</td><td>Draws the control dimmed. It keeps its value and place, ignores the mouse and fires no events. Also a property.</td></tr>
+      <tr><td>onChange</td><td>function</td><td>null</td><td>Shortcut for <code>on('change', fn)</code>. Called with <code>(value, control)</code> whenever the value changes during interaction.</td></tr>
+      <tr><td>onRelease</td><td>function</td><td>null</td><td>Shortcut for <code>on('release', fn)</code>. Called once with <code>(value, control)</code> when the person lets go.</td></tr>
       <tr><td>theme</td><td>object</td><td>{}</td><td>Partial theme override merged on top of the active style. See <a href="advancedHelp.html#themes">Themes &amp; Styles</a>.</td></tr>
     </tbody>
   </table>
@@ -716,7 +788,12 @@
   <table class="opts">
     <thead><tr><th>Method</th><th>Description</th></tr></thead>
     <tbody>
-      <tr><td><code>.clone()</code></td><td>Returns a new independent copy of the control with all current options (value, min, max, label, theme, callbacks, etc.). For Panel, recursively clones all child controls and positions the copy adjacent to the original.</td></tr>
+      <tr><td><code>.on(event, fn)</code></td><td>Runs <code>fn(value, control)</code> when the event fires. Add as many handlers as you like. Returns the control. See <a href="advancedHelp.html#events">Events</a>.</td></tr>
+      <tr><td><code>.off(event, [fn])</code></td><td>Removes one handler, or every handler for that event when <code>fn</code> is left out. Returns the control.</td></tr>
+      <tr><td><code>.once(event, fn)</code></td><td>Like <code>on()</code>, but the handler runs only the first time. Returns the control.</td></tr>
+      <tr><td><code>.show()</code> / <code>.hide()</code></td><td>Show or hide the control. Return the control, so calls can be chained.</td></tr>
+      <tr><td><code>.destroy()</code></td><td>Removes the control for good. It stops drawing and responding. <code>.remove()</code> with no argument does the same.</td></tr>
+      <tr><td><code>.clone()</code></td><td>Returns a new independent copy of the control with all current options (value, min, max, label, theme, etc.) and the same event handlers. For Panel, recursively clones all child controls and positions the copy adjacent to the original.</td></tr>
     </tbody>
   </table>
 

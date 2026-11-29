@@ -17,8 +17,8 @@ const LABELS = ['BLACK', 'STEEL', 'WHITE', 'BRUSH', 'DIMPL', 'RED', 'BLUE', 'YLW
 let currentStyle = 'stainless';
 
 function buildControls() {
-  proControlReset();
-  ControlStyle = currentStyle;
+  ProControls.reset();
+  ProControls.style = currentStyle;
 
   // ── ROW 1  Sliders · XYPad · Dials  (y=42, h=190) ──────────────────────────
 
@@ -51,7 +51,7 @@ function buildControls() {
     valueLow:  rangeSlider?.valueLow  ?? 0.2,
     valueHigh: rangeSlider?.valueHigh ?? 0.8,
     label: 'RANGE', readout: 'raw', decimals: 2,
-    onChange: (lo, hi) => console.log('range', lo, hi),
+    onChange: ({low, high}) => console.log('range', low, high),
   });
 
   xyPad = new XYPad({
@@ -107,8 +107,8 @@ function buildControls() {
     state: STYLES.indexOf(currentStyle),
     springDefault: STYLES.indexOf('stainless'),
     label: 'STYLE',
-    onChange: i => {
-      currentStyle = STYLES[i];
+    onChange: (label, sw) => {
+      currentStyle = STYLES[sw.state];
       buildControls();
     },
   });
@@ -120,7 +120,7 @@ function buildControls() {
     options: ['SINE', 'SQUARE', 'SAW', 'TRI', 'NOISE'],
     state: waveSelector?.state ?? 0,
     label: 'WAVE',
-    onChange: (i, lbl) => console.log('wave', lbl),
+    onChange: wave => console.log('wave', wave),
   });
 
   reverbSelector = new Selector({
@@ -129,7 +129,7 @@ function buildControls() {
     options: ['NONE', 'ROOM', 'HALL', 'PLATE', 'SPRING'],
     state: reverbSelector?.state ?? 0,
     label: 'REVERB',
-    onChange: (i, lbl) => console.log('reverb', lbl),
+    onChange: reverb => console.log('reverb', reverb),
   });
 
   filterSwitch = new Switch({
@@ -159,7 +159,7 @@ function buildControls() {
             'COMPRESS', 'EQ', 'GATE', 'LIMITER', 'PITCH', 'RING MOD'],
     selected: tagSelector?.selected ?? [],
     label: 'FX CHAIN',
-    onChange: (sel, added, removed) => console.log('fx', sel),
+    onChange: fx => console.log('fx', fx),
   });
 
   gridPattern = new GridPad({
@@ -170,7 +170,7 @@ function buildControls() {
     hGroup: 2, vGroup: 2,
     label: 'PATTERN',
     values: gridPattern?.values ?? null,
-    onChange: v => console.log('pattern', v),
+    onChange: (grid, pad) => console.log('pattern', pad.lastCell),
   });
 
   gridMatrix = new GridPad({
@@ -181,7 +181,7 @@ function buildControls() {
     hGroup: 5,
     label: 'MATRIX',
     values: gridMatrix?.values ?? null,
-    onChange: v => console.log('matrix', v),
+    onChange: (grid, pad) => console.log('matrix', pad.lastCell),
   });
 
   ledMeter = new LEDMeter({
@@ -194,10 +194,10 @@ function buildControls() {
   // ── ROW 3  ADSR · Panel · Dials · Menu · SliderSelector · Markup  (y=388) ───
 
   const R3 = 388;
-  const aVal = multiSlider?.slider('A').value ?? 0.3;
-  const dVal = multiSlider?.slider('D').value ?? 0.4;
-  const sVal = multiSlider?.slider('S').value ?? 0.7;
-  const rVal = multiSlider?.slider('R').value ?? 0.8;
+  const aVal = multiSlider?.slider('a').value ?? 0.3;
+  const dVal = multiSlider?.slider('d').value ?? 0.4;
+  const sVal = multiSlider?.slider('s').value ?? 0.7;
+  const rVal = multiSlider?.slider('r').value ?? 0.8;
 
   multiSlider = new MultiSlider({
     x: 20, y: R3 + 14,
@@ -209,12 +209,13 @@ function buildControls() {
       'S': { value: sVal, min: 0, max: 1 },
       'R': { value: rVal, min: 0, max: 4 },
     },
-    onChange: v => {
+    onChange: (v, slider) => {
+      const env = slider.panel.values;   // { a, d, s, r }
       if (adsrDisplay) {
-        adsrDisplay.attack  = v['A'];
-        adsrDisplay.decay   = v['D'];
-        adsrDisplay.sustain = v['S'];
-        adsrDisplay.release = v['R'];
+        adsrDisplay.attack  = env.a;
+        adsrDisplay.decay   = env.d;
+        adsrDisplay.sustain = env.s;
+        adsrDisplay.release = env.r;
       }
     },
   });
@@ -259,11 +260,11 @@ function buildControls() {
     size: 64, min: 0, max: 100,
     readout: 'raw', decimals: 0,
     dials: {
-      'BASS':   multiDial?.dial('BASS').value   ?? 50,
-      'MID':    multiDial?.dial('MID').value    ?? 50,
-      'TREBLE': multiDial?.dial('TREBLE').value ?? 50,
+      'BASS':   multiDial?.dial('bass').value   ?? 50,
+      'MID':    multiDial?.dial('mid').value    ?? 50,
+      'TREBLE': multiDial?.dial('treble').value ?? 50,
     },
-    onChange: v => console.log('tone', v),
+    onChange: (v, dial) => console.log('tone', dial.name, v),
   });
 
   presetMenu = new Menu({
@@ -277,7 +278,7 @@ function buildControls() {
       ['Pads', 'String Pad', 'Choir', 'Evolving'],
       'Random',
     ],
-    onChange: (lbl, path) => console.log('preset', path),
+    onChange: ({label, path}) => console.log('preset', path),
   });
 
   freqSlider = new SliderSelector({
@@ -286,7 +287,7 @@ function buildControls() {
     options: ['16Hz', '64Hz', '250Hz', '1kHz', '4kHz', '16kHz'],
     state: freqSlider?.state ?? 2,
     label: 'FREQ',
-    onChange: (i, lbl) => console.log('freq', lbl),
+    onChange: freq => console.log('freq', freq),
   });
 
   markupDisplay = new Markup({
@@ -328,7 +329,7 @@ function setup() {
 }
 
 function draw() {
-  proControlBackground();
+  ProControls.background();
 
   // Simulate VU driven by master fader + slow Perlin noise
   _noiseT += 0.002;

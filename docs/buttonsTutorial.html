@@ -644,6 +644,7 @@
       <a href="advancedHelp.html#themes">Themes &amp; Styles</a>
       <a href="advancedHelp.html#events">Events</a>
       <a href="advancedHelp.html#lfo">LFO</a>
+      <a href="upgrading.html">Upgrading to 0.9</a>
     </div>
   </div>
   <span class="sep">·</span>
@@ -698,7 +699,7 @@
     <p class="ctrl-desc">
       A square button with a Material Design icon and optional toggle state. Perfect for compact
       interfaces — music apps, tools, playback controls, and game UIs. The button responds to
-      clicks with <code>onClick</code> callback and can be toggled between active/inactive states.
+      clicks with the <code>onClick</code> callback and can be toggled between on and off.
     </p>
 
     <!-- Step 1 -->
@@ -730,11 +731,11 @@
     <div class="step">
       <div class="step-header">
         <span class="step-badge">Step 2</span>
-        <span class="step-title">Toggle state with active property</span>
+        <span class="step-title">Toggle state with the state property</span>
       </div>
       <p class="step-body">
         Add the <code>toggle</code> property to make the button switch between two states. When toggled,
-        the button glows with the style's accent color. The <code>active</code> property sets the starting
+        the button glows with the style's accent color. The <code>state</code> property sets the starting
         state — <code>true</code> means glowing at start, <code>false</code> means off.
       </p>
       <div class="example-row">
@@ -745,15 +746,16 @@
   icon: 'volume_off',
   size: 52,
   toggle: true,
-  active: false,
-  onClick: (s) => console.log('Muted:', s),
+  state: false,
+  onClick: (on) => console.log('Muted:', on),
 });</textarea>
         </div>
         <iframe class="example-frame" src="example.html?c=iconButton" width="220" height="180" scrolling="no" frameborder="0" loading="lazy" title="IconButton toggle"></iframe>
       </div>
       <div class="note">
         <strong>Icon feedback:</strong> When <code>toggle: true</code>, clicking the button automatically
-        flips <code>active</code> and fires the callback with the new state.
+        flips <code>state</code>. Callbacks get <code>(value, control)</code>, where <code>value</code> is
+        the new state, <code>true</code> or <code>false</code>. Read it any time with <code>mute.value</code>.
       </div>
     </div>
 
@@ -802,7 +804,7 @@ const skip_next = new IconButton({
       </div>
       <p class="step-body">
         Add a <code>label</code> below the button to identify its function. Customize the appearance
-        with <code>ControlStyle</code> themes (like <code>black</code>, <code>red</code>, <code>blue</code>)
+        with <code>ProControls.style</code> themes (like <code>black</code>, <code>red</code>, <code>blue</code>)
         to match your interface design. The label appears below the button.
       </p>
       <div class="example-row">
@@ -814,10 +816,39 @@ const skip_next = new IconButton({
   size: 52,
   toggle: true,
   label: 'LOOP',
-  onClick: s => console.log('loop', s),
+  onClick: (on) => console.log('loop', on),
 });</textarea>
         </div>
         <iframe class="example-frame" src="example.html?c=iconButton" width="220" height="180" scrolling="no" frameborder="0" loading="lazy" title="IconButton with label"></iframe>
+      </div>
+    </div>
+
+    <!-- Step 5 -->
+    <div class="step">
+      <div class="step-header">
+        <span class="step-badge">Step 5</span>
+        <span class="step-title">Press, release and click</span>
+      </div>
+      <p class="step-body">
+        A button fires several events. <code>press</code> fires when the mouse goes down.
+        <code>release</code> fires when it comes up, wherever the mouse is. <code>click</code> fires
+        only if it comes up over the button. Use <code>on(event, fn)</code> to listen. Press the
+        button, then drag off it before letting go: you get <code>release</code> but no <code>click</code>.
+      </p>
+      <div class="example-row">
+        <div class="live-editor">
+          <div class="live-hint">editable — press the button and watch the console</div>
+          <textarea class="live-code" spellcheck="false">openConsolePanel();
+
+const rec = new IconButton({
+  x: 85, y: 20, icon: 'mic', size: 52,
+});
+
+rec.on('press',   () => console.log('press'));
+rec.on('release', () => console.log('release'));
+rec.on('click',   () => console.log('click'));</textarea>
+        </div>
+        <iframe class="example-frame" src="example.html?c=iconButton" width="220" height="180" scrolling="no" frameborder="0" loading="lazy" title="IconButton events"></iframe>
       </div>
     </div>
 
@@ -932,10 +963,11 @@ const pad = new XYPad();</textarea>
         <span class="step-title">Reading both axes with <code>onChange</code></span>
       </div>
       <p class="step-body">
-        The <code>onChange</code> callback receives two arguments: <code>vx</code> (the X value)
-        and <code>vy</code> (the Y value), both passed together every time either axis changes.
-        You can also listen to each axis separately using <code>onChangeX</code> and
-        <code>onChangeY</code>. Drag the crosshair below and watch the console!
+        The <code>onChange</code> callback receives <code>(value, control)</code>. The value is an
+        object <code>{ x, y }</code> with both axes, passed every time either axis changes.
+        You can also listen to each axis separately with <code>pad.on('changeX', fn)</code> and
+        <code>pad.on('changeY', fn)</code> (or the <code>onChangeX</code> and <code>onChangeY</code>
+        options). Drag the crosshair below and watch the console!
       </p>
       <div class="example-row">
         <div class="live-editor">
@@ -963,9 +995,9 @@ const pad = new XYPad({
       </div>
       <div class="tip">
         <strong>Tip:</strong> Read values any time in your <code>draw()</code> loop with
-        <code>pad.valueX</code> and <code>pad.valueY</code> — no callback needed.
-        You can also set them programmatically to move the crosshair:
-        <code>pad.valueX = 0.5; pad.valueY = 0.5;</code>
+        <code>pad.value</code> (<code>{ x, y }</code>), or <code>pad.valueX</code> and
+        <code>pad.valueY</code> — no callback needed. You can also set them from code to move the
+        crosshair: <code>pad.value = { x: 0.5, y: 0.5 };</code>
       </div>
     </div>
   </div>
@@ -1116,7 +1148,8 @@ const seq = new GridPad({
   cellSize: 24,
   hGroup: 4,
   label: 'SCENE',
-  onChange: ({r, c, value}) => {
+  onChange: (grid, pad) => {
+    const { r, c, value } = pad.lastCell;
     if (value) console.log('scene', r * 4 + c + 1, 'selected');
     else       console.log('deselected');
   },
@@ -1127,8 +1160,8 @@ const seq = new GridPad({
       <div class="tip">
         <strong>Tip:</strong> Call <code>sel.setValue(r, c, 1)</code> to select a cell
         programmatically — radio mode automatically clears all other cells first.
-        Read the active cell with <code>sel.lastCell</code> (<code>{r, c}</code>) or scan
-        <code>sel.values</code> for the cell whose value is 1.
+        <code>sel.lastCell</code> (<code>{ r, c, value, state }</code>) is the cell last clicked.
+        To find the active cell, scan <code>sel.value</code> for the cell whose value is 1.
       </div>
     </div>
 
@@ -1139,12 +1172,13 @@ const seq = new GridPad({
         <span class="step-title">Reading the grid with <code>onChange</code></span>
       </div>
       <p class="step-body">
-        The <code>onChange</code> callback receives an object with five fields: <code>r</code> and
-        <code>c</code> (the row and column of the changed cell), <code>value</code> (that cell's
-        new value), <code>values</code> (the full 2-D grid), and <code>state</code>
-        (<code>'change'</code> for toggle/percent/colorselect, <code>'on'</code>/<code>'off'</code>
-        for button mode, <code>'reset'</code> when the label is double-clicked). Click cells below
-        to see the payload printed to the console.
+        The <code>onChange</code> callback receives <code>(grid, control)</code>: <code>grid</code> is
+        the full 2-D array of values. To learn which cell changed, read <code>control.lastCell</code>.
+        It has four fields: <code>r</code> and <code>c</code> (the row and column), <code>value</code>
+        (that cell's new value), and <code>state</code> (<code>'change'</code> for
+        toggle/radio/percent/colorselect, <code>'on'</code>/<code>'off'</code> for button mode,
+        <code>'reset'</code> when the label is double-clicked). Click cells below to see it printed
+        to the console.
       </p>
       <div class="example-row">
         <div class="live-editor">
@@ -1158,7 +1192,8 @@ const seq = new GridPad({
   hGroup: 2, vGroup: 2,
   mode: 'toggle',
   label: 'PATTERN',
-  onChange: ({r, c, value, values, state}) => {
+  onChange: (grid, pad) => {
+    const { r, c, value, state } = pad.lastCell;
     console.log(`[${r},${c}] = ${value}  state: ${state}`);
   },
 });</textarea>
@@ -1168,7 +1203,7 @@ const seq = new GridPad({
       <div class="tip">
         <strong>Tip:</strong> Read a single cell at any time with <code>seq.getValue(row, col)</code>,
         or set one programmatically with <code>seq.setValue(row, col, 1)</code>.
-        Read the whole grid with <code>seq.values</code> — returns a deep copy of the 2-D array.
+        Read the whole grid with <code>seq.value</code> — returns a deep copy of the 2-D array.
       </div>
     </div>
   </div><!-- /GridPad -->
@@ -1229,15 +1264,15 @@ const seq = new GridPad({
     <div class="example-row">
       <div class="example-col">
         <h3>Respond to Changes</h3>
-        <p>Listen to key state changes with the <code>onChange</code> and <code>onRelease</code> callbacks:</p>
+        <p>Listen to keys with the <code>onChange</code> and <code>onRelease</code> callbacks. Each gets <code>(key, control)</code>, where <code>key</code> is <code>{ note, midi, freq, octave, state }</code>. <code>change</code> fires with state <code>'on'</code> when a key goes down and <code>'off'</code> when it comes up. Use <code>piano.on('hover', fn)</code> to follow the mouse over the keys.</p>
         <textarea class="live-code" spellcheck="false">const piano = new PianoPad({
   x: 20, y: 20,
   width: 350, height: 110,
-  onChange: (d) => {
-    console.log('Note:', d.note, 'State:', d.state);
+  onChange: (key) => {
+    console.log('Note:', key.note, 'State:', key.state);
   },
-  onRelease: (d) => {
-    console.log('Released:', d.note, 'State:', d.state);
+  onRelease: (key) => {
+    console.log('Released:', key.note, 'State:', key.state);
   }
 });</textarea>
       </div>
@@ -1247,7 +1282,7 @@ const seq = new GridPad({
     <div>
       <h3>Update Highlighted Notes</h3>
       <p>Change highlighted notes dynamically:</p>
-      <textarea class="live-code" spellcheck="false">const piano = new PianoPad({...});
+      <textarea class="live-code" spellcheck="false">const piano = new PianoPad({ x: 20, y: 20, width: 350, height: 110 });
 
 // Change to F major chord
 piano.highlightedNotes = ['F4', 'A4', 'C5'];

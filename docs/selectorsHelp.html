@@ -779,6 +779,7 @@
       <a href="advancedHelp.html#themes">Themes &amp; Styles</a>
       <a href="advancedHelp.html#events">Events</a>
       <a href="advancedHelp.html#lfo">LFO</a>
+      <a href="upgrading.html">Upgrading to 0.9</a>
     </div>
   </div>
   <span class="sep">·</span>
@@ -859,14 +860,45 @@
         <tr><td>springDefault</td><td>number</td><td>state</td><td>State index to restore on double-click reset. Defaults to <code>state</code>. Useful when the control is rebuilt dynamically and you want reset to always target a fixed index.</td></tr>
         <tr><td>width</td><td>number</td><td>48</td><td>Panel width in pixels.</td></tr>
         <tr><td>height</td><td>number</td><td>auto</td><td>Defaults to <code>70</code> for 2-state; <code>states.length × 26 + 20</code> for N-state.</td></tr>
-        <tr><td>onChange</td><td>function</td><td>null</td><td><code>onChange({index, label}[, control])</code> — called on every click.</td></tr>
-        <tr><td>onRelease</td><td>function</td><td>null</td><td><code>onRelease({index, label}[, control])</code> — called on mouse/touch release.</td></tr>
+        <tr><td>value</td><td>string | number</td><td>—</td><td>Starting state given as a label (<code>'ON'</code>) or an index. Used when <code>state</code> is not given.</td></tr>
+        <tr><td>visible</td><td>boolean</td><td>true</td><td>Set <code>false</code> to start hidden. Show it later with <code>.show()</code>.</td></tr>
+        <tr><td>disabled</td><td>boolean</td><td>false</td><td>Drawn dimmed, ignores the mouse and fires no events. It keeps its state; code can still set <code>.value</code>.</td></tr>
+        <tr><td>onPress</td><td>function</td><td>null</td><td>Shortcut for <code>on('press', fn)</code>. Gets <code>(value, control)</code>.</td></tr>
+        <tr><td>onChange</td><td>function</td><td>null</td><td>Shortcut for <code>on('change', fn)</code>. Gets <code>(value, control)</code>.</td></tr>
+        <tr><td>onRelease</td><td>function</td><td>null</td><td>Shortcut for <code>on('release', fn)</code>. Gets <code>(value, control)</code>.</td></tr>
 </tbody>
     </table>
 
+    <h3>Events</h3>
+    <table class="opts">
+      <thead><tr><th>Event</th><th>Arguments</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td>press</td><td>(value, control)</td><td>Fires when the person presses the switch. <code>value</code> is the label of the state after the press.</td></tr>
+        <tr><td>change</td><td>(value, control)</td><td>Fires with the new label when a press changes the state. Also fires on a double-click reset and on spring-back.</td></tr>
+        <tr><td>release</td><td>(value, control)</td><td>Fires once when the person lets go.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Properties &amp; methods</h3>
+    <table class="opts">
+      <thead><tr><th>Property / method</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td><code>.value</code></td><td>The label of the active state, a string. Set it with a label or an index. Setting it fires no events.</td></tr>
+        <tr><td><code>.state</code></td><td>The index of the active state (read/write).</td></tr>
+        <tr><td><code>.on(event, fn)</code></td><td>Adds a handler. You can add several per event. Returns the switch.</td></tr>
+        <tr><td><code>.off(event, [fn])</code></td><td>Removes one handler, or all handlers for that event when <code>fn</code> is left out.</td></tr>
+        <tr><td><code>.once(event, fn)</code></td><td>Like <code>on()</code>, but runs only the first time.</td></tr>
+        <tr><td><code>.show()</code> / <code>.hide()</code></td><td>Show or hide the switch. Both return the switch. <code>.visible</code> reads or sets the same thing.</td></tr>
+        <tr><td><code>.disabled</code></td><td>Read or set. See the <code>disabled</code> option.</td></tr>
+        <tr><td><code>.destroy()</code></td><td>Removes the switch for good: it stops drawing and responding.</td></tr>
+      </tbody>
+    </table>
+
     <h3>Reading state</h3>
-    <pre><code>sw.state            <span class="cmt">// active index (readable/writable)</span>
-sw.states[sw.state]  <span class="cmt">// active label string</span></code></pre>
+    <pre><code>sw.value             <span class="cmt">// active label, e.g. 'ON'</span>
+sw.state             <span class="cmt">// active index (readable/writable)</span>
+sw.value = <span class="str">'OFF'</span>      <span class="cmt">// set by label (or by index: sw.value = 0)</span>
+sw.<span class="fn">on</span>(<span class="str">'change'</span>, (value, control) => <span class="fn">console</span>.<span class="fn">log</span>(value));</code></pre>
 
     <h3>Two-state rocker</h3>
     <div class="example-row">
@@ -878,7 +910,7 @@ sw.states[sw.state]  <span class="cmt">// active label string</span></code></pre
   states: ['OFF', 'ON'],
   label: 'POWER',
   state: 1,
-  onChange: ({index, label}) => console.log(label),
+  onChange: (value, control) => console.log(value, control.state),
 });</textarea>
       </div>
       <iframe class="example-frame" src="example.html?c=switch2" width="120" height="130" scrolling="no" frameborder="0" loading="lazy" title="Switch 2-state live example"></iframe>
@@ -894,7 +926,7 @@ sw.states[sw.state]  <span class="cmt">// active label string</span></code></pre
   states: ['BLACK', 'STEEL', 'WHITE', 'BRUSH'],
   state: 0,
   label: 'STYLE',
-  onChange: ({index, label}) => console.log(label),
+  onChange: (value) => console.log(value),
 });</textarea>
       </div>
       <iframe class="example-frame" src="example.html?c=switchn" width="130" height="175" scrolling="no" frameborder="0" loading="lazy" title="Switch N-state live example"></iframe>
@@ -913,29 +945,47 @@ sw.states[sw.state]  <span class="cmt">// active label string</span></code></pre
       <tbody>
         <tr><td>options</td><td>string[]</td><td>['A','B','C']</td><td>Array of option labels.</td></tr>
         <tr><td>state</td><td>number</td><td>0</td><td>Initial selected index into <code>options</code>.</td></tr>
-        <tr><td>style</td><td>string</td><td>'rotary'</td><td>Visual style — <code>'rotary'</code> or <code>'arrow'</code>. See style descriptions below.</td></tr>
+        <tr><td>value</td><td>string | number</td><td>—</td><td>Starting option given as a string (<code>'SAW'</code>) or an index. Used when <code>state</code> is not given.</td></tr>
+        <tr><td>style</td><td>string</td><td>'arrow'</td><td>Visual style — <code>'arrow'</code> or <code>'rotary'</code>. See style descriptions below.</td></tr>
         <tr><td>width</td><td>number</td><td>140</td><td>Total panel width in pixels.</td></tr>
         <tr><td>height</td><td>number</td><td>40</td><td>Panel height in pixels.</td></tr>
-        <tr><td>onChange</td><td>function</td><td>null</td><td><code>onChange({index, label}[, control])</code> — called whenever the selection changes.</td></tr>
-        <tr><td>onRelease</td><td>function</td><td>null</td><td><code>onRelease({index, label}[, control])</code> — called on mouse/touch release.</td></tr>
         <tr><td>springBack</td><td>boolean</td><td>false</td><td>When <code>true</code>, the selection snaps back to its initial state after <code>springDuration</code> seconds.</td></tr>
         <tr><td>springDuration</td><td>number</td><td>1.0</td><td>Seconds before snapping back when <code>springBack</code> is enabled.</td></tr>
         <tr><td>label</td><td>string</td><td>''</td><td>Caption drawn below the panel.</td></tr>
-        <tr><td>disabled</td><td>boolean</td><td>false</td><td>Disables interaction and renders a translucent overlay.</td></tr>
+        <tr><td>visible</td><td>boolean</td><td>true</td><td>Set <code>false</code> to start hidden. Show it later with <code>.show()</code>.</td></tr>
+        <tr><td>disabled</td><td>boolean</td><td>false</td><td>Drawn dimmed, ignores the mouse and fires no events. It keeps its selection; code can still set <code>.value</code>.</td></tr>
+        <tr><td>onChange</td><td>function</td><td>null</td><td>Shortcut for <code>on('change', fn)</code>. Gets <code>(value, control)</code>.</td></tr>
+        <tr><td>onRelease</td><td>function</td><td>null</td><td>Shortcut for <code>on('release', fn)</code>. Gets <code>(value, control)</code>.</td></tr>
         <tr><td>theme</td><td>object</td><td>{}</td><td>Partial theme override. See <a href="#themes">Themes</a>.</td></tr>
 </tbody>
     </table>
 
-    <h3>Properties</h3>
+    <h3>Events</h3>
     <table class="opts">
-      <thead><tr><th>Property</th><th>Description</th></tr></thead>
+      <thead><tr><th>Event</th><th>Arguments</th><th>Description</th></tr></thead>
       <tbody>
-        <tr><td><code>.state</code></td><td>Current selected index (read/write).</td></tr>
-        <tr><td><code>.options</code></td><td>Array of option labels (read/write).</td></tr>
+        <tr><td>change</td><td>(value, control)</td><td>Fires with the new option every time the selection changes: each arrow click, each step while dragging the drum, each wheel step.</td></tr>
+        <tr><td>release</td><td>(value, control)</td><td>Fires once when the person lets go of the mouse. The wheel does not fire it.</td></tr>
       </tbody>
     </table>
 
-    <h3>Style — rotary (default)</h3>
+    <h3>Properties &amp; methods</h3>
+    <table class="opts">
+      <thead><tr><th>Property / method</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td><code>.value</code></td><td>The selected option, a string. Set it with an option or an index. Setting it fires no events.</td></tr>
+        <tr><td><code>.state</code></td><td>The selected index (read/write).</td></tr>
+        <tr><td><code>.options</code></td><td>Array of option labels (read/write).</td></tr>
+        <tr><td><code>.on(event, fn)</code></td><td>Adds a handler. You can add several per event. Returns the selector.</td></tr>
+        <tr><td><code>.off(event, [fn])</code></td><td>Removes one handler, or all handlers for that event when <code>fn</code> is left out.</td></tr>
+        <tr><td><code>.once(event, fn)</code></td><td>Like <code>on()</code>, but runs only the first time.</td></tr>
+        <tr><td><code>.show()</code> / <code>.hide()</code></td><td>Show or hide the selector. Both return the selector. <code>.visible</code> reads or sets the same thing.</td></tr>
+        <tr><td><code>.disabled</code></td><td>Read or set. See the <code>disabled</code> option.</td></tr>
+        <tr><td><code>.destroy()</code></td><td>Removes the selector for good: it stops drawing and responding.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Style — rotary</h3>
     <p class="desc">A mechanical drum-style selector inspired by vintage rotary counters. A display window shows the selected option; the drum's serrated edge is exposed on the right — horizontal ridges scroll as the drum rotates, giving a tactile feel. Adjacent options are visible while scrolling. Drag up/down, scroll wheel, or touch.</p>
     <div class="note"><strong>Teeth column sizing:</strong> width is <code>max(14, round(height × 0.28))</code> px. The display window occupies the remaining panel width to the left.</div>
     <div class="example-row">
@@ -943,16 +993,17 @@ sw.states[sw.state]  <span class="cmt">// active label string</span></code></pre
         <div class="live-hint">editable — changes update the preview</div>
         <textarea class="live-code" spellcheck="false">const waveform = new Selector({
   x: 40, y: 22,
+  style: 'rotary',
   options: ['SINE', 'SQUARE', 'SAW', 'TRI', 'NOISE'],
   state: 0,
   label: 'WAVE',
-  onChange: ({index, label}) => console.log(label),
+  onChange: (value, control) => console.log(value, control.state),
 });</textarea>
       </div>
       <iframe class="example-frame" src="example.html?c=selector" width="220" height="100" scrolling="no" frameborder="0" loading="lazy" title="Selector rotary live example"></iframe>
     </div>
 
-    <h3>Style — arrow</h3>
+    <h3>Style — arrow (default)</h3>
     <p class="desc">A compact left/right arrow selector. Pressing either arrow button steps to the adjacent option; the new selection slides into the display window from the direction of travel. Scroll wheel also works.</p>
     <div class="example-row">
       <div class="live-editor">
@@ -964,8 +1015,9 @@ sw.states[sw.state]  <span class="cmt">// active label string</span></code></pre
   options: ['SINE', 'SQUARE', 'SAW', 'TRI', 'NOISE'],
   state: 0,
   label: 'WAVE',
-  onChange: ({index, label}) => console.log(label),
-});</textarea>
+  onChange: (value) => console.log(value),
+});
+waveform.on('release', (value) => console.log('set to', value));</textarea>
       </div>
       <iframe class="example-frame" src="example.html?c=selector_arrow" width="220" height="100" scrolling="no" frameborder="0" loading="lazy" title="Selector arrow live example"></iframe>
     </div>
@@ -986,19 +1038,40 @@ sw.states[sw.state]  <span class="cmt">// active label string</span></code></pre
         <tr><td>width</td><td>number</td><td>200</td><td>Panel width in pixels. Chips wrap to new rows when they exceed this width.</td></tr>
         <tr><td>height</td><td>number</td><td>auto</td><td>Panel height. Omit to auto-size to fit all chips. Provide a fixed value to enable vertical scrolling when chips overflow — a thin scrollbar appears automatically and mouse-wheel or drag scrolls the content.</td></tr>
         <tr><td>label</td><td>string</td><td>''</td><td>Caption shown at the bottom of the panel. Double-click it to reset selection.</td></tr>
-        <tr><td>onChange</td><td>function</td><td>null</td><td><code>onChange({selected, added, removed}[, control])</code> — called on each toggle. Exactly one of <code>added</code> / <code>removed</code> is non-null per click; both are null on a label double-click reset.</td></tr>
-        <tr><td>onRelease</td><td>function</td><td>null</td><td><code>onRelease({selected, added: null, removed: null}[, control])</code> — called on mouse/touch release.</td></tr>
-        <tr><td>disabled</td><td>boolean</td><td>false</td><td>Disables interaction and renders a translucent overlay.</td></tr>
+        <tr><td>visible</td><td>boolean</td><td>true</td><td>Set <code>false</code> to start hidden. Show it later with <code>.show()</code>.</td></tr>
+        <tr><td>disabled</td><td>boolean</td><td>false</td><td>Drawn dimmed, ignores the mouse and fires no events. It keeps its selection; code can still set <code>.value</code>.</td></tr>
+        <tr><td>onPress</td><td>function</td><td>null</td><td>Shortcut for <code>on('press', fn)</code>. Gets <code>(value, control)</code>.</td></tr>
+        <tr><td>onChange</td><td>function</td><td>null</td><td>Shortcut for <code>on('change', fn)</code>. Gets <code>(value, control)</code>.</td></tr>
+        <tr><td>onRelease</td><td>function</td><td>null</td><td>Shortcut for <code>on('release', fn)</code>. Gets <code>(value, control)</code>.</td></tr>
         <tr><td>theme</td><td>object</td><td>{}</td><td>Partial theme override. See <a href="#themes">Themes</a>.</td></tr>
 </tbody>
     </table>
 
-    <h3>Properties</h3>
+    <h3>Events</h3>
+    <p class="desc">In every event, <code>value</code> is the array of selected tags. <code>control.lastChange</code> is <code>{ added, removed }</code>: the tag the last click turned on or off. One of them is a string and the other is <code>null</code>. Both are <code>null</code> after a label double-click reset.</p>
     <table class="opts">
-      <thead><tr><th>Property</th><th>Description</th></tr></thead>
+      <thead><tr><th>Event</th><th>Arguments</th><th>Description</th></tr></thead>
       <tbody>
-        <tr><td><code>.selected</code></td><td>Getter — returns current selection as <code>string[]</code>. Setter accepts a <code>string[]</code> to programmatically set selection.</td></tr>
+        <tr><td>press</td><td>(value, control)</td><td>Fires when the person clicks a tag (after it toggles) or double-clicks the label.</td></tr>
+        <tr><td>change</td><td>(value, control)</td><td>Fires right after <code>press</code>, with the new selection.</td></tr>
+        <tr><td>release</td><td>(value, control)</td><td>Fires once when the person lets go.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Properties &amp; methods</h3>
+    <table class="opts">
+      <thead><tr><th>Property / method</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td><code>.value</code></td><td>The selected tags, a <code>string[]</code>. Set it with an array to change the selection. Setting it fires no events.</td></tr>
+        <tr><td><code>.selected</code></td><td>Same as <code>.value</code> (read/write).</td></tr>
+        <tr><td><code>.lastChange</code></td><td><code>{ added, removed }</code> for the last click. See Events above.</td></tr>
         <tr><td><code>.words</code></td><td>Array of all chip strings (read/write). Reassigning marks layout dirty so chips reflow on next draw.</td></tr>
+        <tr><td><code>.on(event, fn)</code></td><td>Adds a handler. You can add several per event. Returns the tag selector.</td></tr>
+        <tr><td><code>.off(event, [fn])</code></td><td>Removes one handler, or all handlers for that event when <code>fn</code> is left out.</td></tr>
+        <tr><td><code>.once(event, fn)</code></td><td>Like <code>on()</code>, but runs only the first time.</td></tr>
+        <tr><td><code>.show()</code> / <code>.hide()</code></td><td>Show or hide the tag selector. Both return it. <code>.visible</code> reads or sets the same thing.</td></tr>
+        <tr><td><code>.disabled</code></td><td>Read or set. See the <code>disabled</code> option.</td></tr>
+        <tr><td><code>.destroy()</code></td><td>Removes the tag selector for good: it stops drawing and responding.</td></tr>
       </tbody>
     </table>
 
@@ -1012,7 +1085,10 @@ sw.states[sw.state]  <span class="cmt">// active label string</span></code></pre
   words: ['REVERB', 'DELAY', 'CHORUS', 'FLANGER', 'PHASER',
           'DISTORT', 'COMPRESS', 'EQ', 'GATE', 'LIMITER'],
   label: 'FX',
-  onChange: ({selected, added, removed}) => console.log(selected, added, removed),
+  onChange: (value, control) => {
+    const { added, removed } = control.lastChange;
+    console.log(value, added, removed);
+  },
 });</textarea>
       </div>
       <iframe class="example-frame" src="example.html?c=tagSelector" width="260" height="130" scrolling="no" frameborder="0" loading="lazy" title="TagSelector live example"></iframe>
@@ -1035,20 +1111,37 @@ sw.states[sw.state]  <span class="cmt">// active label string</span></code></pre
         <tr><td>width</td><td>number</td><td>auto</td><td>Panel width. Defaults to a size that fits the longest option label with padding.</td></tr>
         <tr><td>height</td><td>number</td><td>auto</td><td>Panel height. Defaults to enough vertical space for all options at 22 px spacing (min 80 px).</td></tr>
         <tr><td>label</td><td>string</td><td>''</td><td>Caption rendered at the top of the panel.</td></tr>
-        <tr><td>onChange</td><td>function</td><td>null</td><td><code>onChange({index, label}[, control])</code> — called whenever the selection changes during drag or scroll.</td></tr>
-        <tr><td>onRelease</td><td>function</td><td>null</td><td><code>onRelease({index, label}[, control])</code> — called on mouse release.</td></tr>
-        <tr><td>disabled</td><td>boolean</td><td>false</td><td>Disables interaction and renders a translucent overlay.</td></tr>
+        <tr><td>value</td><td>string | number</td><td>—</td><td>Starting option given as a string (<code>'DELAY'</code>) or an index. Used when <code>state</code> is not given.</td></tr>
+        <tr><td>visible</td><td>boolean</td><td>true</td><td>Set <code>false</code> to start hidden. Show it later with <code>.show()</code>.</td></tr>
+        <tr><td>disabled</td><td>boolean</td><td>false</td><td>Drawn dimmed, ignores the mouse and fires no events. It keeps its selection; code can still set <code>.value</code>.</td></tr>
+        <tr><td>onChange</td><td>function</td><td>null</td><td>Shortcut for <code>on('change', fn)</code>. Gets <code>(value, control)</code>.</td></tr>
+        <tr><td>onRelease</td><td>function</td><td>null</td><td>Shortcut for <code>on('release', fn)</code>. Gets <code>(value, control)</code>.</td></tr>
         <tr><td>theme</td><td>object</td><td>{}</td><td>Partial theme override. See <a href="#themes">Themes</a>.</td></tr>
 </tbody>
     </table>
 
-    <h3>Properties</h3>
+    <h3>Events</h3>
     <table class="opts">
-      <thead><tr><th>Property</th><th>Description</th></tr></thead>
+      <thead><tr><th>Event</th><th>Arguments</th><th>Description</th></tr></thead>
       <tbody>
-        <tr><td><code>.state</code></td><td>Current selected index (read/write).</td></tr>
-        <tr><td><code>.value</code></td><td>Getter — returns <code>options[state]</code> as a string. Setter accepts a string and updates <code>state</code> to its index (no-op if not found).</td></tr>
+        <tr><td>change</td><td>(value, control)</td><td>Fires with the new option every time the cap snaps to another tick while dragging, and on each wheel step.</td></tr>
+        <tr><td>release</td><td>(value, control)</td><td>Fires once when the person lets go of the cap. The wheel does not fire it.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Properties &amp; methods</h3>
+    <table class="opts">
+      <thead><tr><th>Property / method</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td><code>.value</code></td><td>The selected option, a string. Set it with an option or an index (no-op if not found). Setting it fires no events.</td></tr>
+        <tr><td><code>.state</code></td><td>The selected index (read/write).</td></tr>
         <tr><td><code>.options</code></td><td>The options array (read/write). Reassign to change the available choices; update <code>.state</code> if needed.</td></tr>
+        <tr><td><code>.on(event, fn)</code></td><td>Adds a handler. You can add several per event. Returns the slider selector.</td></tr>
+        <tr><td><code>.off(event, [fn])</code></td><td>Removes one handler, or all handlers for that event when <code>fn</code> is left out.</td></tr>
+        <tr><td><code>.once(event, fn)</code></td><td>Like <code>on()</code>, but runs only the first time.</td></tr>
+        <tr><td><code>.show()</code> / <code>.hide()</code></td><td>Show or hide the slider selector. Both return it. <code>.visible</code> reads or sets the same thing.</td></tr>
+        <tr><td><code>.disabled</code></td><td>Read or set. See the <code>disabled</code> option.</td></tr>
+        <tr><td><code>.destroy()</code></td><td>Removes the slider selector for good: it stops drawing and responding.</td></tr>
       </tbody>
     </table>
 
@@ -1057,7 +1150,7 @@ sw.states[sw.state]  <span class="cmt">// active label string</span></code></pre
       <thead><tr><th>Gesture</th><th>Effect</th></tr></thead>
       <tbody>
         <tr><td>Drag cap</td><td>Moves the cap; snaps to the nearest option tick as you drag.</td></tr>
-        <tr><td>Double-click cap</td><td>Reset to the initial <code>state</code>. Fires <code>onChange</code> and <code>onRelease</code> if the state changes.</td></tr>
+        <tr><td>Double-click cap</td><td>Reset to the initial <code>state</code>. Fires <code>change</code> and <code>release</code> if the state changes.</td></tr>
         <tr><td>Scroll wheel</td><td>Steps one option up or down when hovering over the control.</td></tr>
       </tbody>
     </table>
@@ -1071,7 +1164,7 @@ sw.states[sw.state]  <span class="cmt">// active label string</span></code></pre
   options: ['REVERB', 'DELAY', 'CHORUS', 'FLANGER', 'PHASER'],
   state: 1,
   label: 'FX MODE',
-  onChange: ({index, label}) => console.log(index, label),
+  onChange: (value, control) => console.log(control.state, value),
 });</textarea>
       </div>
       <iframe class="example-frame" src="example.html?c=sliderSelector" width="260" height="160" scrolling="no" frameborder="0" loading="lazy" title="SliderSelector live example"></iframe>

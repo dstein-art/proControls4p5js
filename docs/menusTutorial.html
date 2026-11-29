@@ -652,6 +652,7 @@
       <a href="advancedHelp.html#themes">Themes &amp; Styles</a>
       <a href="advancedHelp.html#events">Events</a>
       <a href="advancedHelp.html#lfo">LFO</a>
+      <a href="upgrading.html">Upgrading to 0.9</a>
     </div>
   </div>
   <span class="sep">·</span>
@@ -708,7 +709,7 @@
       application menus you see in desktop software. Items are defined as a simple array of strings.
       Any item can become a parent with a submenu by replacing the string with an array — the first
       element is the label and the remaining elements are the submenu entries. Clicking a leaf item
-      fires <code>onChange</code>.
+      fires the <code>change</code> event.
     </p>
 
     <!-- Step 1 -->
@@ -759,7 +760,7 @@
     'View',
     ['Help', 'About', 'Docs'],
   ],
-  onChange: (lbl, path) => console.log(path),
+  onChange: (value) => console.log(value.path),
 });</textarea>
         </div>
         <iframe class="example-frame" src="example.html?c=menu_left" width="200" height="240" scrolling="no" frameborder="0" loading="lazy" title="Menu orientation"></iframe>
@@ -795,7 +796,7 @@
     'View',
     ['Help', 'About ProControls', 'Read the Docs', 'Report a Bug'],
   ],
-  onChange: (lbl, path) => console.log(path),
+  onChange: (value) => console.log(value.path),
 });</textarea>
         </div>
         <iframe class="example-frame" src="example.html?c=menu_top" width="400" height="120" scrolling="no" frameborder="0" loading="lazy" title="Menu submenus"></iframe>
@@ -810,7 +811,8 @@
       </div>
       <p class="step-body">
         The <code>onChange</code> callback fires when the user clicks a leaf item (a non-parent
-        entry). It receives two arguments: <code>label</code> — the text of the clicked item, and
+        entry). It receives two arguments: <code>value</code> and <code>control</code> (the menu).
+        <code>value</code> is an object with <code>label</code> — the text of the clicked item, and
         <code>path</code> — an array of labels from the root down to the selection. Use
         <code>path</code> when you need to know which parent menu an item came from. Click items
         below and watch the console!
@@ -827,14 +829,21 @@
     'View',
     ['Help', 'About', 'Docs'],
   ],
-  onChange: (label, path) => {
-    // label = 'Undo', path = ['Edit', 'Undo']
-    console.log('Selected:', label);
-    console.log('Full path:', path.join(' → '));
+  onChange: (value) => {
+    // value = { label: 'Undo', path: ['Edit', 'Undo'] }
+    console.log('Selected:', value.label);
+    console.log('Full path:', value.path.join(' → '));
   },
 });</textarea>
         </div>
         <iframe class="example-frame" src="example.html?c=menu_top" width="400" height="120" scrolling="no" frameborder="0" loading="lazy" title="Menu onChange"></iframe>
+      </div>
+      <div class="note">
+        <strong>Note:</strong> <code>onChange</code> is a shortcut for
+        <code>menu.on('change', fn)</code>. You can add more handlers the same way, and remove them
+        with <code>menu.off('change', fn)</code>. Picking an item also fires <code>press</code> just
+        before <code>change</code>, and <code>release</code> when the mouse is let go.
+        <code>menu.value</code> holds the last choice, or <code>null</code> before the first one.
       </div>
       <div class="tip">
         <strong>Tip:</strong> Reassign <code>menu.items</code> at any time to update the menu
@@ -884,7 +893,7 @@
     'View',
     ['Help', 'About', 'Docs'],
   ],
-  onChange: (lbl, path) => console.log(path),
+  onChange: (value) => console.log(value.path),
 });</textarea>
         </div>
         <iframe class="example-frame" src="example.html?c=popupMenu" width="300" height="200" scrolling="no" frameborder="0" loading="lazy" title="PopupMenu basic"></iframe>
@@ -913,7 +922,7 @@
     ['View', 'Zoom In', 'Zoom Out', 'Full Screen'],
     ['Help', 'About', 'Docs'],
   ],
-  onChange: (lbl, path) => console.log(path),
+  onChange: (value) => console.log(value.path),
 });</textarea>
         </div>
         <iframe class="example-frame" src="example.html?c=popupMenu" width="300" height="200" scrolling="no" frameborder="0" loading="lazy" title="PopupMenu positioning"></iframe>
@@ -933,7 +942,8 @@
       </div>
       <p class="step-body">
         The <code>onChange</code> callback works exactly the same as in Menu — it fires on every
-        leaf item click and receives <code>(label, path)</code>. Use <code>path</code> to distinguish
+        leaf item click and receives <code>(value, control)</code>, where <code>value</code> is
+        <code>{ label, path }</code>. Use <code>value.path</code> to distinguish
         items with the same label that appear in different submenus. Click items below!
       </p>
       <div class="example-row">
@@ -947,10 +957,10 @@
     'Save',
     'Export',
   ],
-  onChange: (label, path) => {
-    console.log('Selected:', label);
-    if (path.length > 1) {
-      console.log('Under:', path[0]);
+  onChange: (value) => {
+    console.log('Selected:', value.label);
+    if (value.path.length > 1) {
+      console.log('Under:', value.path[0]);
     }
   },
 });</textarea>
@@ -968,16 +978,19 @@
       <p class="step-body">
         The most common pattern is to create a PopupMenu at the current mouse position when the user
         right-clicks. In p5.js you can do this inside <code>mousePressed()</code> by checking
-        <code>mouseButton === RIGHT</code>. Create a fresh menu each time — any previously open menu
-        is automatically replaced.
+        <code>mouseButton === RIGHT</code>. Create a fresh menu each time, and call
+        <code>destroy()</code> on the previous one so only one menu is on screen.
       </p>
       <div class="example-row">
         <div class="live-editor">
           <div class="live-hint">editable — right-click anywhere in the preview canvas</div>
           <textarea class="live-code" spellcheck="false">// Right-click anywhere on the canvas to open the context menu
+let menu = null;
+
 function mousePressed() {
   if (mouseButton === RIGHT) {
-    new PopupMenu({
+    if (menu) menu.destroy(); // remove the previous menu
+    menu = new PopupMenu({
       x: mouseX, y: mouseY,
       items: [
         'Add Control',
@@ -985,7 +998,7 @@ function mousePressed() {
         'Clear Canvas',
         'Export PNG',
       ],
-      onChange: (lbl, path) => console.log('Action:', path.join(' → ')),
+      onChange: (value) => console.log('Action:', value.path.join(' → ')),
     });
     return false; // prevent browser context menu
   }

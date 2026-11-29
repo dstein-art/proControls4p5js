@@ -653,6 +653,7 @@
       <a href="advancedHelp.html#themes">Themes &amp; Styles</a>
       <a href="advancedHelp.html#events">Events</a>
       <a href="advancedHelp.html#lfo">LFO</a>
+      <a href="upgrading.html">Upgrading to 0.9</a>
     </div>
   </div>
   <span class="sep">·</span>
@@ -679,7 +680,9 @@
   <div class="intro">
     <strong>Welcome!</strong> This tutorial covers the read-only display controls in ProControls — meters,
     graphs, rich text, and logging panels. These controls do not take user input; instead, you update
-    them from your sketch code to visualize data in real time. Every code block on this page is
+    them from your sketch code to visualize data in real time. Display-only controls fire no events
+    and are left out of <code>panel.values</code>; the data views at the end (ListView, GridView,
+    HeatMapView) do take clicks and fire events. Every code block on this page is
     <strong>live and editable</strong> — click inside a code block, make a change, and the preview updates automatically.
     <div class="prereq">
       <strong>First time here?</strong> Before running these examples in your own project, visit the
@@ -1200,8 +1203,10 @@ function draw() {
       </div>
       <p class="step-body">
         The classic use case: four dials control the ADSR shape. In the <code>onChange</code>
-        of each dial, update the matching property on the ADSRDisplay.
-        The display redraws automatically.
+        handler, read all four dials with <code>dials.values</code> and copy them into the ADSRDisplay.
+        The display redraws automatically. Handlers get <code>(value, dial)</code> for the dial that
+        moved. Dial names are lowerCamel, so the dial labeled <code>A</code> is <code>a</code> in
+        <code>values</code>.
       </p>
       <div class="example-row">
         <div class="live-editor">
@@ -1220,11 +1225,12 @@ const dials = new MultiDial({
     'S': { value: 0.6 },
     'R': { value: 0.4 },
   },
-  onChange: v => {
-    env.attack  = v.A;
-    env.decay   = v.D;
-    env.sustain = v.S;
-    env.release = v.R;
+  onChange: (value, dial) => {
+    const v = dials.values;   // { a, d, s, r }
+    env.attack  = v.a;
+    env.decay   = v.d;
+    env.sustain = v.s;
+    env.release = v.r;
   },
 });</textarea>
         </div>
@@ -1337,8 +1343,10 @@ function draw() {
       </div>
       <p class="step-body">
         Add a link with <code>[label](url)</code> syntax. Clicking a link opens the URL
-        in a new tab by default. You can override this with the <code>onClick(href)</code>
-        callback to handle the link yourself.
+        in a new tab by default. To handle the link yourself, listen for the <code>click</code>
+        event with <code>info.on('click', fn)</code> or the <code>onClick</code> option. The handler
+        gets <code>(href, control)</code>; <code>href</code> is <code>null</code> when the click
+        was not on a link. While a handler is set, links no longer open by themselves.
       </p>
       <div class="example-row">
         <div class="live-editor">
@@ -1351,8 +1359,11 @@ const info = new Markup({
     '**ProControls** — visit\n' +
     '[the docs](https://procontrols.org)\n' +
     'for the full reference.',
-  // intercept link clicks instead of opening a tab:
-  onClick: href => console.log('Link clicked: ' + href),
+});
+
+// intercept link clicks instead of opening a tab:
+info.on('click', (href, control) => {
+  if (href) console.log('Link clicked: ' + href);
 });</textarea>
         </div>
         <iframe class="example-frame" src="example.html?c=markup" width="280" height="220" scrolling="no" frameborder="0" loading="lazy" title="Markup links"></iframe>
@@ -1473,7 +1484,8 @@ for (let i = 1; i <= 6; i++) {
       <p class="step-body">
         The most common pattern is to log values in <code>onChange</code> callbacks so you
         can see what a control is doing as you interact with it. The ConsolePanel gives you
-        that feedback without switching to the browser's developer tools.
+        that feedback without switching to the browser's developer tools. Every handler gets
+        <code>(value, control)</code>, so one function can log any control by its <code>name</code>.
       </p>
       <div class="example-row">
         <div class="live-editor">
@@ -1485,8 +1497,8 @@ const vol = new AnalogSlider({
   label: 'VOL',
   min: 0, max: 100, value: 50,
   readout: 'raw', decimals: 0,
-  onChange: v => console.log('Volume: ' + Math.round(v)),
-  onRelease: v => console.log('Set to: ' + Math.round(v)),
+  onChange: (value, control) => console.log(control.name + ': ' + Math.round(value)),
+  onRelease: (value, control) => console.log('Set to: ' + Math.round(value)),
 });</textarea>
         </div>
         <iframe class="example-frame" src="example.html?c=panel" width="320" height="240" scrolling="no" frameborder="0" loading="lazy" title="ConsolePanel with controls"></iframe>
@@ -1502,6 +1514,8 @@ const vol = new AnalogSlider({
       <p class="step-body">
         Call <code>console.clear()</code> to empty the panel, or use
         <code>log.clear()</code> directly on the ConsolePanel instance.
+        <code>log.hide()</code> and <code>log.show()</code> hide it without losing messages, and
+        <code>log.destroy()</code> removes it for good and gives the browser console back.
         Logging from <code>draw()</code> works, but throttle it (e.g., every 15 frames)
         so the panel does not scroll too fast to read.
       </p>
@@ -1552,6 +1566,8 @@ function draw() {
       <p class="step-body">
         Create a TimeGraphPanel, then call <code>push(value)</code> every frame (or as often
         as you have new data). The graph auto-scales to fit the values you push.
+        <code>ProControls.background()</code> clears the canvas in the current style; a plain
+        <code>background()</code> works too. (<code>proControlBackground()</code> still works as an alias.)
       </p>
       <div class="example-row">
         <div class="live-editor">
@@ -1568,7 +1584,7 @@ function setup() {
 }
 
 function draw() {
-  proControlBackground();
+  ProControls.background();
   graph.push(sin(frameCount * 0.05));
 }</textarea>
         </div>
@@ -1604,7 +1620,7 @@ function setup() {
 }
 
 function draw() {
-  proControlBackground();
+  ProControls.background();
   graph.push(sin(frameCount * 0.06) * 0.8 + noise(frameCount * 0.01) * 0.4 - 0.2);
 }</textarea>
         </div>
@@ -1640,7 +1656,7 @@ function setup() {
 }
 
 function draw() {
-  proControlBackground();
+  ProControls.background();
   graph.push({
     'X': sin(frameCount * 0.05),
     'Y': cos(frameCount * 0.07),
@@ -1685,7 +1701,7 @@ function setup() {
 }
 
 function draw() {
-  proControlBackground();
+  ProControls.background();
   graph.push(slider.value);
 }</textarea>
         </div>
@@ -1739,7 +1755,7 @@ function setup() {
 }
 
 function draw() {
-  proControlBackground();
+  ProControls.background();
 }</textarea>
         </div>
         <iframe class="example-frame" src="example.html?c=timeGraphPanel_time&s=black" width="360" height="200" scrolling="no" frameborder="0" loading="lazy" title="TimeGraphPanel custom timestamps"></iframe>
@@ -1850,26 +1866,28 @@ new GridPad({  x: 220, y: 50, cols: 4, rows: 4 });</textarea>
         <span class="step-title">Toggle visibility at runtime</span>
       </div>
       <p class="step-body">
-        Set <code>status.visible = false</code> to hide the panel without destroying it.
-        Turn it back on with <code>status.visible = true</code>. This is useful for hiding
-        debug overlays in production code or toggling the monitor on demand.
+        Call <code>status.hide()</code> to hide the panel without destroying it.
+        Turn it back on with <code>status.show()</code>. You can also read or set
+        <code>status.visible</code>, or pass <code>visible: false</code> to start hidden.
+        This is useful for hiding debug overlays in production code or toggling the monitor on demand.
+        Call <code>status.destroy()</code> to remove it for good.
       </p>
       <div class="example-row">
         <div class="live-editor">
-          <div class="live-hint">editable — change visible to false to hide it</div>
+          <div class="live-hint">editable — uncomment hide() to hide it</div>
           <textarea class="live-code" spellcheck="false">const status = new StatusPanel();
 
 // You can hide/show it anytime
-// status.visible = false;
+// status.hide();
 
 // Or toggle with a key press in your own code:
 // if (key === 's') status.visible = !status.visible;</textarea>
         </div>
       </div>
       <div class="tip">
-        <strong>Tip:</strong> StatusPanel is invisible by default and consumes minimal
-        resources when hidden. It's safe to leave in production code and toggle on
-        with <code>status.visible = true</code> for debugging when needed.
+        <strong>Tip:</strong> StatusPanel consumes minimal resources when hidden.
+        It's safe to leave in production code with <code>visible: false</code> and
+        call <code>status.show()</code> for debugging when needed.
       </div>
     </div>
   </div>
@@ -1882,8 +1900,11 @@ new GridPad({  x: 220, y: 50, cols: 4, rows: 4 });</textarea>
     </div>
     <p class="ctrl-desc">
       A <strong>ListView</strong> displays a scrollable list of strings. Click any item to select it;
-      use the scroll wheel or scrollbar to navigate. The <code>onSelect</code> callback fires when
-      a row is clicked, passing the item and its index.
+      use the scroll wheel or scrollbar to navigate. The <code>select</code> event fires when
+      a row is clicked. Its handler gets <code>(value, control)</code>, where <code>value</code> is
+      <code>{ item, index }</code>. The <code>onSelect</code> option is a shortcut for
+      <code>lv.on('select', fn)</code>. ListView also fires <code>press</code>, <code>change</code>
+      (when the selection moves to a new row) and <code>release</code>.
     </p>
 
     <div class="example-row">
@@ -1894,14 +1915,15 @@ new GridPad({  x: 220, y: 50, cols: 4, rows: 4 });</textarea>
   width: 260, height: 190,
   items: ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon', 'Zeta', 'Eta', 'Theta',
           'Iota', 'Kappa', 'Lambda', 'Mu', 'Nu', 'Xi', 'Omicron'],
-  onSelect: ({item, index}) => console.log('selected:', index, item),
+  onSelect: ({ item, index }, control) => console.log('selected:', index, item),
 });</textarea>
       </div>
       <iframe class="example-frame" src="example.html?c=listView" width="300" height="220" scrolling="no" frameborder="0" loading="lazy" title="ListView live example"></iframe>
     </div>
     <div class="tip">
       <strong>Tip:</strong> Assign a new array to <code>lv.items</code> to update the list.
-      Use <code>lv.selectedIdx</code> to get or set the selection programmatically.
+      Read <code>lv.value</code> for the selected <code>{ item, index }</code> (or <code>null</code>),
+      or use <code>lv.selectedIdx</code> to get or set the selection by index.
     </div>
   </div>
 
@@ -1917,7 +1939,9 @@ new GridPad({  x: 220, y: 50, cols: 4, rows: 4 });</textarea>
       A <strong>GridView</strong> displays a scrollable table where each row is an object with named fields.
       Column widths are automatically computed from the header names and cell values. The header row
       stays fixed at the top (no vertical scroll). Horizontal scrolling is available when columns exceed
-      the panel width. Click a row to select it.
+      the panel width. Click a row to select it. GridView has the same events as ListView;
+      the <code>select</code> handler gets <code>({ item, index }, control)</code>, where
+      <code>item</code> is the row object.
     </p>
     <div class="example-row">
       <div class="live-editor">
@@ -1934,7 +1958,7 @@ new GridPad({  x: 220, y: 50, cols: 4, rows: 4 });</textarea>
     { name: 'Zeta',    type: 'square', freq: 330, amp: 0.7 },
     { name: 'Eta',     type: 'saw',    freq: 550, amp: 0.3 },
   ],
-  onSelect: ({item, index}) => console.log('selected row', index, item.name),
+  onSelect: ({ item, index }, control) => console.log('selected row', index, item.name),
 });</textarea>
       </div>
       <iframe class="example-frame" src="example.html?c=gridView" width="420" height="220" scrolling="no" frameborder="0" loading="lazy" title="GridView live example"></iframe>
@@ -1958,7 +1982,9 @@ new GridPad({  x: 220, y: 50, cols: 4, rows: 4 });</textarea>
       A <strong>HeatMapView</strong> displays a grid of colored cells representing hierarchical data grouped by multiple dimensions.
       Each cell's color intensity reflects the magnitude of its aggregated value. Click any cell to drill down one level; use
       breadcrumbs at the top to jump back to earlier drill levels, or right-click to pop back one level.
-      When you reach the deepest dimension, clicking a cell fires the <code>onSelect</code> callback with the full drill path.
+      When you reach the deepest dimension, clicking a cell fires the <code>select</code> event (option <code>onSelect</code>).
+      Its handler gets <code>({ path, value, items }, control)</code>: the drill path, the cell's sum and the matching rows.
+      HeatMapView also fires <code>press</code>, <code>change</code> and <code>release</code> for deepest-level cells.
     </p>
     <div class="example-row">
       <div class="live-editor">
@@ -1978,7 +2004,7 @@ const hm = new HeatMapView({
   fields: ['product', 'brand', 'trim'],
   valueField: 'quantity',
   items: sampleData,
-  onSelect: ({path, value, items}) => {
+  onSelect: ({ path, value, items }, control) => {
     console.log('Drilled to:', path.join(' > '));
     console.log('Total value:', value);
     console.log('Matching items:', items.length);

@@ -28,7 +28,7 @@
     // modulation is done natively by connectAudio() in the audio thread —
     // sample-accurate, no 60/sec cap. See ProControls.js → class LFO.
 
-    ControlStyle = 'black';
+    ProControls.style = 'black';
 
     let osc;                    // the p5.sound tone we hear
     let lfo;                    // the modulation source (visual scope)
@@ -68,12 +68,12 @@
       new Selector({
         x: 300, y: 210, label: 'Waveform', width: 160,
         options: ['sine', 'triangle', 'saw', 'square'],
-        onChange: ({ label }) => lfo.setWaveform(label),
+        onChange: value => lfo.setWaveform(value),   // value is the chosen option
       });
     }
 
     function draw() {
-      proControlBackground();   // themed backdrop; controls auto-draw after this
+      ProControls.background(); // themed backdrop; controls auto-draw after this
     }
 
     function mousePressed() {

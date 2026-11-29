@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>body { margin: 0; } canvas { display: block; }</style>
+<script src="/p5.js"></script>
+<script src="/ProControls.js"></script>
+</head>
+<body>
+<script>
+// Test page: ?t=NN loads tests/NN.js, which defines `async function test(t)`.
+// Results land in window.__result = { pass, fail: [...], log: [...] }.
+const warnings = [];
+const _warn = console.warn.bind(console);
+console.warn = (...a) => { warnings.push(a.join(' ')); _warn(...a); };
+
+const t = {
+  fails: [], passes: 0, log: [],
+  ok(cond, msg)  { if (cond) this.passes++; else this.fails.push(msg); },
+  eq(a, b, msg)  {
+    const sa = JSON.stringify(a), sb = JSON.stringify(b);
+    if (sa === sb) this.passes++; else this.fails.push(`${msg}: got ${sa}, expected ${sb}`);
+  },
+  frames(n = 1) {
+    const target = frameCount + n;
+    return new Promise(res => { const k = () => frameCount >= target ? res() : requestAnimationFrame(k); k(); });
+  },
+  warnings,
+  warned(re) { return warnings.some(w => re.test(w)); },
+  clearWarnings() { warnings.length = 0; },
+  async mouse(kind, x, y) { await window.__mouse(kind, x, y); await this.frames(2); },
+  async click(x, y) { await this.mouse('move', x, y); await this.mouse('down', x, y); await this.mouse('up', x, y); },
+  async drag(x1, y1, x2, y2) {
+    await this.mouse('move', x1, y1); await this.mouse('down', x1, y1);
+    await this.mouse('move', (x1 + x2) / 2, (y1 + y2) / 2);
+    await this.mouse('move', x2, y2); await this.mouse('up', x2, y2);
+  },
+  center(c) {
+    const b = c._bounds();
+    let x = b.x + b.w / 2, y = b.y + b.h / 2;
+    for (let p = c._parentPanel; p; p = p._parentPanel) {
+      if (p instanceof Panel) { x += p.x - p._scrollX; y += p.y + p._titleH - p._scrollY; }
+    }
+    return [x, y];
+  },
+  async key(k) { await window.__key(k); await this.frames(2); },
+};
+
+const name = new URLSearchParams(location.search).get('t');
+const s = document.createElement('script');
+s.src = `tests/${name}.js`;
+document.head.appendChild(s);
+
+let _started = false;
+window.setup = function () {
+  createCanvas(600, 400);
+};
+window.draw = function () {
+  if (typeof sketchDraw === 'function') sketchDraw();
+  else ProControls.background();
+  if (!_started && frameCount > 2 && typeof test === 'function') {
+    _started = true;
+    Promise.resolve().then(() => test(t))
+      .catch(e => t.fails.push('threw: ' + e.message + '\n' + e.stack))
+      .finally(() => { window.__result = { pass: t.passes, fail: t.fails, log: t.log }; });
+  }
+};
+</script>
+</body>
+</html>

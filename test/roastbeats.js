@@ -178,7 +178,7 @@ function loadDrumSounds() {
 }
 
 function setup() {
-  ControlStyle = 'red';
+  ProControls.style = 'red';
   createCanvas(1700, 700);
 
   // Initialize sequencer object for each drum
@@ -201,7 +201,7 @@ function setup() {
     label: 'Drum Sequencer',
     values: initialValues,
   });
-  gridPad.onChange = handleGridChange;
+  gridPad.on('change', handleGridChange);
 
   // Now create selectors for sample selection (aligned with gridPad rows)
   const options = AVAILABLE_SAMPLES.map(s => s.name);
@@ -225,7 +225,7 @@ function setup() {
     });
 
     // Set up onChange handler for this selector
-    selectors[drum].onChange = () => {
+    selectors[drum].on('change', () => {
       const newIndex = selectors[drum].state;
       console.log(`Selector ${drum} changed to index ${newIndex}`);
       if (newIndex >= 0 && newIndex < AVAILABLE_SAMPLES.length) {
@@ -236,7 +236,7 @@ function setup() {
       } else {
         console.warn(`Invalid index ${newIndex} for drum ${drum}`);
       }
-    };
+    });
   }
 
   // Create tempo slider
@@ -251,9 +251,9 @@ function setup() {
     width: 50,
     height: 150,
   });
-  tempoSlider.onChange = (v) => {
+  tempoSlider.on('change', (v) => {
     tempo = v;
-  };
+  });
 
   // Create volume slider
   volumeSlider = new AnalogSlider({
@@ -267,10 +267,10 @@ function setup() {
     width: 50,
     height: 150,
   });
-  volumeSlider.onChange = (v) => {
+  volumeSlider.on('change', (v) => {
     volume = v;
     setMasterVolume(v);
-  };
+  });
 
   // Create swing slider
   swingSlider = new AnalogSlider({
@@ -284,9 +284,9 @@ function setup() {
     width: 50,
     height: 150,
   });
-  swingSlider.onChange = (v) => {
+  swingSlider.on('change', (v) => {
     swing = v;
-  };
+  });
 
   // Create icon buttons
   playBtn = new IconButton({
@@ -329,7 +329,7 @@ function setup() {
 }
 
 function draw() {
-  const theme = ProControlThemes[ControlStyle];
+  const theme = ProControls.themes[ProControls.style];
   background(color(theme.bg));
 
   // Draw selectors for each drum

@@ -780,6 +780,7 @@
       <a href="advancedHelp.html#themes">Themes &amp; Styles</a>
       <a href="advancedHelp.html#events">Events</a>
       <a href="advancedHelp.html#lfo">LFO</a>
+      <a href="upgrading.html">Upgrading to 0.9</a>
     </div>
   </div>
   <span class="sep">·</span>
@@ -865,8 +866,34 @@
         <tr><td>springBack</td><td>boolean</td><td>false</td><td>When <code>true</code>, the fader animates back to its initial value after mouse/touch release.</td></tr>
         <tr><td>springDuration</td><td>number</td><td>1.0</td><td>Seconds for the spring animation to complete.</td></tr>
         <tr><td>springDefault</td><td>number</td><td>value</td><td>Value to restore on double-click reset (and spring-back target). Defaults to the initial <code>value</code>. Override when the control is rebuilt dynamically to pin the reset point.</td></tr>
-        <tr><td>onChange</td><td>function</td><td>null</td><td><code>onChange(value[, control])</code> — called every time the value changes during interaction.</td></tr>
-        <tr><td>onRelease</td><td>function</td><td>null</td><td><code>onRelease(value[, control])</code> — called on mouse/touch release.</td></tr>
+        <tr><td>step</td><td>number</td><td>0</td><td>The value snaps to multiples of <code>step</code>. <code>0</code> means no snapping. If <code>decimals</code> is not given, it follows the step (e.g. <code>step: 0.5</code> shows 1 decimal).</td></tr>
+        <tr><td>visible</td><td>boolean</td><td>true</td><td>Set <code>false</code> to start hidden. Show it later with <code>.show()</code>.</td></tr>
+        <tr><td>disabled</td><td>boolean</td><td>false</td><td>Drawn dimmed, ignores the mouse and fires no events. It keeps its value; code can still set <code>.value</code>.</td></tr>
+        <tr><td>onChange</td><td>function</td><td>null</td><td>Shortcut for <code>on('change', fn)</code>. Gets <code>(value, control)</code>.</td></tr>
+        <tr><td>onRelease</td><td>function</td><td>null</td><td>Shortcut for <code>on('release', fn)</code>. Gets <code>(value, control)</code>.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Events</h3>
+    <table class="opts">
+      <thead><tr><th>Event</th><th>Arguments</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td>change</td><td>(value, control)</td><td>Fires every time the value changes while the person moves the slider.</td></tr>
+        <tr><td>release</td><td>(value, control)</td><td>Fires once when the person lets go.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Properties &amp; methods</h3>
+    <table class="opts">
+      <thead><tr><th>Property / method</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td><code>.value</code></td><td>The current value, a number. Setting it moves the cap and fires no events.</td></tr>
+        <tr><td><code>.on(event, fn)</code></td><td>Adds a handler. You can add several per event. Returns the slider.</td></tr>
+        <tr><td><code>.off(event, [fn])</code></td><td>Removes one handler, or all handlers for that event when <code>fn</code> is left out.</td></tr>
+        <tr><td><code>.once(event, fn)</code></td><td>Like <code>on()</code>, but runs only the first time.</td></tr>
+        <tr><td><code>.show()</code> / <code>.hide()</code></td><td>Show or hide the slider. Both return the slider. <code>.visible</code> reads or sets the same thing.</td></tr>
+        <tr><td><code>.disabled</code></td><td>Read or set. See the <code>disabled</code> option.</td></tr>
+        <tr><td><code>.destroy()</code></td><td>Removes the slider for good: it stops drawing and responding.</td></tr>
       </tbody>
     </table>
 
@@ -880,8 +907,9 @@
   min: 0, max: 1, value: 0.8,
   label: 'VOLUME',
   readout: 'db',
-  onChange: v => console.log(v),
-});</textarea>
+  onChange: (value, control) => console.log(control.name, value),
+});
+vol.on('release', value => console.log('let go at', value));</textarea>
       </div>
       <iframe class="example-frame" src="example.html?c=slider" width="100" height="265" scrolling="no" frameborder="0" loading="lazy" title="AnalogSlider live example"></iframe>
     </div>
@@ -910,7 +938,7 @@
     <hr>
 
     <h2 id="multislider">MultiSlider <span class="tag ext">Input</span></h2>
-    <p class="desc">Several <code>AnalogSlider</code> faders arranged side-by-side in a single unit — useful for equalizers, mixer channel strips, or any bank of related faders. A single <code>onChange</code>/<code>onRelease</code> fires whenever any child slider changes, receiving a <code>name → value</code> object covering all sliders at once.</p>
+    <p class="desc">Several <code>AnalogSlider</code> faders arranged side-by-side in a single unit — useful for equalizers, mixer channel strips, or any bank of related faders. It works like a small panel: <code>eq.on('change', fn)</code> hears every child slider. The handler gets the changed slider's value and the slider itself. Read all values with <code>control.panel.values</code> or <code>eq.values</code>.</p>
 
     <div class="sig">new MultiSlider(opts)</div>
 
@@ -931,9 +959,12 @@
         <tr><td>horizontal</td><td>boolean</td><td>false</td><td>When <code>true</code>, each child is a horizontal slider and the group stacks them vertically. Default <code>width</code> becomes 180 and default <code>height</code> becomes 44 per slider.</td></tr>
         <tr><td>gap</td><td>number</td><td>4</td><td>Pixel gap between adjacent sliders.</td></tr>
         <tr><td>label</td><td>string</td><td>''</td><td>Group label (not drawn — available for identification).</td></tr>
-        <tr><td>name</td><td>string</td><td>auto</td><td>Identifier for this group. Each child slider also has its own <code>name</code> (defaults to its key with spaces/punctuation removed), which becomes the field key in <code>.values</code> and <code>.slider(name)</code>. Override a child's name via its per-slider object: <code>sliders: { freq: { name: 'f', … } }</code>.</td></tr>
-        <tr><td>onChange</td><td>function</td><td>null</td><td><code>onChange({ name: value, … }[, control])</code> — called when any slider changes. Keys are each child slider's <code>.name</code> (label with spaces/punctuation removed by default).</td></tr>
-        <tr><td>onRelease</td><td>function</td><td>null</td><td><code>onRelease({ name: value, … }[, control])</code> — called on mouse/touch release.</td></tr>
+        <tr><td>name</td><td>string</td><td>auto</td><td>Identifier for this group. Each child slider also has its own <code>name</code>: its key in lowerCamel case (<code>'Low Mid'</code> → <code>lowMid</code>, <code>'BASS'</code> → <code>bass</code>). That name is the key in <code>.values</code>, the argument to <code>.slider(name)</code> and the member name (<code>eq.lowMid</code>). Override a child's name via its per-slider object: <code>sliders: { freq: { name: 'f', … } }</code>.</td></tr>
+        <tr><td>step</td><td>number</td><td>0</td><td>Shared snap step (overridable per-slider). <code>0</code> means no snapping.</td></tr>
+        <tr><td>visible</td><td>boolean</td><td>true</td><td>Set <code>false</code> to start hidden.</td></tr>
+        <tr><td>disabled</td><td>boolean</td><td>false</td><td>Disables every child slider. Each child keeps its own <code>disabled</code> setting.</td></tr>
+        <tr><td>onChange</td><td>function</td><td>null</td><td>Shortcut for <code>on('change', fn)</code>. Gets <code>(value, slider)</code> for the child that moved.</td></tr>
+        <tr><td>onRelease</td><td>function</td><td>null</td><td>Shortcut for <code>on('release', fn)</code>. Gets <code>(value, slider)</code> for the child that was let go.</td></tr>
         <tr><td>style</td><td>string</td><td>'knob'</td><td>Shared slider style — <code>'knob'</code>, <code>'wheel'</code>, or <code>'button'</code>. Can be overridden per-slider.</td></tr>
         <tr><td>springBack</td><td>boolean</td><td>false</td><td>When <code>true</code>, all sliders animate back to their initial values after release. Can be overridden per-slider.</td></tr>
         <tr><td>springDuration</td><td>number</td><td>1.0</td><td>Seconds for the spring animation to complete. Can be overridden per-slider.</td></tr>
@@ -945,9 +976,23 @@
     <table class="opts">
       <thead><tr><th>Property / method</th><th>Description</th></tr></thead>
       <tbody>
-        <tr><td><code>.values</code></td><td>Getter — returns <code>{ name: value, … }</code> for all sliders. Keys are each child's <code>.name</code> property (label with spaces/punctuation removed by default; override via <code>name</code> in the per-slider opts). Setter accepts the same format to update any subset.</td></tr>
+        <tr><td><code>.values</code></td><td>Returns <code>{ name: value, … }</code> for all sliders. Keys are each child's <code>.name</code>. Set it with the same shape to change any subset; this fires no events.</td></tr>
+        <tr><td><code>.value</code></td><td>Same as <code>.values</code>.</td></tr>
         <tr><td><code>.slider(name)</code></td><td>Returns the child <code>AnalogSlider</code> whose <code>.name</code> matches, for direct access (e.g. <code>.value</code>, <code>.disabled</code>).</td></tr>
-        <tr><td><code>.disabled</code></td><td>Getter/setter — propagates to all child sliders.</td></tr>
+        <tr><td><code>eq.name</code></td><td>Each child is also a member by name: <code>eq.lowMid</code> is the same as <code>eq.slider('lowMid')</code>. Names that start with a digit need brackets: <code>eq['60Hz']</code>.</td></tr>
+        <tr><td><code>.on(event, fn)</code></td><td>Adds a handler that hears every child slider. Also <code>.off(event, [fn])</code> and <code>.once(event, fn)</code>. All return the MultiSlider.</td></tr>
+        <tr><td><code>.show()</code> / <code>.hide()</code></td><td>Show or hide the whole bank. Both return the MultiSlider. <code>.visible</code> reads or sets the same thing.</td></tr>
+        <tr><td><code>.disabled</code></td><td>Read or set. A disabled MultiSlider makes every child act disabled.</td></tr>
+        <tr><td><code>.destroy()</code></td><td>Removes the bank and its sliders for good.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Events</h3>
+    <table class="opts">
+      <thead><tr><th>Event</th><th>Arguments</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td>change</td><td>(value, slider)</td><td>Fires while any child slider moves. <code>value</code> is that slider's number; <code>slider</code> is the child. <code>slider.panel</code> is the MultiSlider, so <code>slider.panel.values</code> gives all values.</td></tr>
+        <tr><td>release</td><td>(value, slider)</td><td>Fires once when the person lets go of a child slider.</td></tr>
       </tbody>
     </table>
 
@@ -962,9 +1007,12 @@
     <span class="str">'2kHz'</span>:  { value: <span class="num">3</span>, theme: { capIndicator: <span class="str">'#ff6600'</span> } }, <span class="cmt">// object → per-slider overrides</span>
     <span class="str">'8kHz'</span>:  <span class="num">0</span>,
   },
-  <span class="fn">onChange</span>:  v => console.<span class="fn">log</span>(<span class="str">'eq changed'</span>, v),
-  <span class="fn">onRelease</span>: v => console.<span class="fn">log</span>(<span class="str">'eq released'</span>, v),
-});</code></pre>
+  <span class="fn">onChange</span>:  (value, slider) => console.<span class="fn">log</span>(slider.name, value),   <span class="cmt">// '2kHz' 3.5</span>
+  <span class="fn">onRelease</span>: (value, slider) => console.<span class="fn">log</span>(slider.panel.values), <span class="cmt">// all four values</span>
+});
+
+eq[<span class="str">'2kHz'</span>].value;             <span class="cmt">// member by name — same as eq.slider('2kHz').value</span>
+eq.values = { <span class="str">'60Hz'</span>: <span class="num">-3</span> };     <span class="cmt">// set some values, fires no events</span></code></pre>
 
     <h3>Example — vertical (default)</h3>
     <div class="example-row">
@@ -982,7 +1030,7 @@
     '2kHz':  0,
     '8kHz':  0,
   },
-  onChange: v => console.log(v),
+  onChange: (value, slider) => console.log(slider.name, value),
 });</textarea>
       </div>
       <iframe class="example-frame" src="example.html?c=multislider" width="350" height="265" scrolling="no" frameborder="0" loading="lazy" title="MultiSlider vertical live example"></iframe>
@@ -1006,7 +1054,7 @@
     '2kHz':  { value: 0, springBack: true, springDuration: 0.8 },
     '8kHz':  0,
   },
-  onChange: v => console.log(v),
+  onChange: (value, slider) => console.log(slider.panel.values),
 });</textarea>
       </div>
       <iframe class="example-frame" src="example.html?c=multislider_h_spring" width="220" height="230" scrolling="no" frameborder="0" loading="lazy" title="MultiSlider horizontal spring live example"></iframe>
@@ -1033,6 +1081,7 @@
         <tr><td>max</td><td>number</td><td>1</td><td>Maximum value.</td></tr>
         <tr><td>valueLow</td><td>number</td><td>min</td><td>Initial lower handle value.</td></tr>
         <tr><td>valueHigh</td><td>number</td><td>max</td><td>Initial upper handle value.</td></tr>
+        <tr><td>value</td><td>object</td><td>—</td><td>Both starting values at once: <code>value: { low: 0.2, high: 0.8 }</code>. <code>valueLow</code> / <code>valueHigh</code> win if also given.</td></tr>
         <tr><td>horizontal</td><td>boolean</td><td>false</td><td>When <code>true</code>, renders as a horizontal slider. Width/height defaults swap accordingly.</td></tr>
         <tr><td>readout</td><td>string</td><td>'raw'</td><td>Value format — <code>'raw'</code>, <code>'percent'</code>, or <code>'db'</code>.</td></tr>
         <tr><td>showReadout</td><td>boolean</td><td>true</td><td>Draw the <code>low – high</code> value box. Set <code>false</code> to hide it; the default <code>height</code> then shrinks to 166 (vertical) or 32 (horizontal).</td></tr>
@@ -1040,19 +1089,35 @@
         <tr><td>showScale</td><td>boolean</td><td>true (v) / false (h)</td><td>Draw tick marks and value labels alongside the track.</td></tr>
         <tr><td>showFader</td><td>boolean</td><td>true</td><td>Draw the cap handles. Set to <code>false</code> to show only the range fill (display-only mode).</td></tr>
         <tr><td>label</td><td>string</td><td>''</td><td>Caption drawn at the top of the panel.</td></tr>
-        <tr><td>onChange</td><td>function</td><td>null</td><td><code>onChange({lo, hi}[, control])</code> — called whenever either handle moves.</td></tr>
-        <tr><td>onRelease</td><td>function</td><td>null</td><td><code>onRelease({lo, hi}[, control])</code> — called on mouse/touch release.</td></tr>
-        <tr><td>disabled</td><td>boolean</td><td>false</td><td>Disables interaction and renders a translucent overlay.</td></tr>
+        <tr><td>step</td><td>number</td><td>0</td><td>Both handles snap to multiples of <code>step</code>. <code>0</code> means no snapping. If <code>decimals</code> is not given, it follows the step.</td></tr>
+        <tr><td>visible</td><td>boolean</td><td>true</td><td>Set <code>false</code> to start hidden. Show it later with <code>.show()</code>.</td></tr>
+        <tr><td>onChange</td><td>function</td><td>null</td><td>Shortcut for <code>on('change', fn)</code>. Gets <code>({ low, high }, control)</code>.</td></tr>
+        <tr><td>onRelease</td><td>function</td><td>null</td><td>Shortcut for <code>on('release', fn)</code>. Gets <code>({ low, high }, control)</code>.</td></tr>
+        <tr><td>disabled</td><td>boolean</td><td>false</td><td>Drawn dimmed, ignores the mouse and fires no events. It keeps its values.</td></tr>
         <tr><td>theme</td><td>object</td><td>{}</td><td>Partial theme override. See <a href="#themes">Themes</a>.</td></tr>
 </tbody>
     </table>
 
-    <h3>Properties</h3>
+    <h3>Events</h3>
     <table class="opts">
-      <thead><tr><th>Property</th><th>Description</th></tr></thead>
+      <thead><tr><th>Event</th><th>Arguments</th><th>Description</th></tr></thead>
       <tbody>
-        <tr><td><code>.valueLow</code></td><td>Current lower value (read/write). Setting it programmatically will not fire <code>onChange</code>.</td></tr>
+        <tr><td>change</td><td>({ low, high }, control)</td><td>Fires every time either handle moves.</td></tr>
+        <tr><td>release</td><td>({ low, high }, control)</td><td>Fires once when the person lets go of a handle.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Properties &amp; methods</h3>
+    <table class="opts">
+      <thead><tr><th>Property / method</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td><code>.value</code></td><td>Both handles as <code>{ low, high }</code>. Set it with the same shape (either key may be left out). Setting fires no events.</td></tr>
+        <tr><td><code>.valueLow</code></td><td>Current lower value (read/write). Setting it fires no events.</td></tr>
         <tr><td><code>.valueHigh</code></td><td>Current upper value (read/write).</td></tr>
+        <tr><td><code>.on(event, fn)</code></td><td>Adds a handler. Also <code>.off(event, [fn])</code> and <code>.once(event, fn)</code>. All return the slider.</td></tr>
+        <tr><td><code>.show()</code> / <code>.hide()</code></td><td>Show or hide the slider. Both return the slider. <code>.visible</code> reads or sets the same thing.</td></tr>
+        <tr><td><code>.disabled</code></td><td>Read or set. See the <code>disabled</code> option.</td></tr>
+        <tr><td><code>.destroy()</code></td><td>Removes the slider for good.</td></tr>
       </tbody>
     </table>
 
@@ -1067,7 +1132,7 @@
   valueLow: 0.2, valueHigh: 0.8,
   label: 'RANGE',
   readout: 'raw', decimals: 2,
-  onChange: ({lo, hi}) => console.log(lo, hi),
+  onChange: ({ low, high }) => console.log(low, high),
 });</textarea>
       </div>
       <iframe class="example-frame" src="example.html?c=rangeslider" width="110" height="265" scrolling="no" frameborder="0" loading="lazy" title="RangeSlider vertical live example"></iframe>
@@ -1085,7 +1150,7 @@
   horizontal: true,
   label: 'RANGE',
   readout: 'raw', decimals: 2,
-  onChange: ({lo, hi}) => console.log(lo, hi),
+  onChange: (value, control) => console.log(control.name, value.low, value.high),
 });</textarea>
       </div>
       <iframe class="example-frame" src="example.html?c=rangeslider_h" width="260" height="80" scrolling="no" frameborder="0" loading="lazy" title="RangeSlider horizontal live example"></iframe>
@@ -1114,9 +1179,33 @@
         <tr><td>style</td><td>string</td><td>'classic'</td><td>Knob visual style — <code>'classic'</code> · <code>'rubber'</code> · <code>'grooved'</code> · <code>'pointer'</code>. See dial styles below.</td></tr>
         <tr><td>springBack</td><td>boolean</td><td>false</td><td>When <code>true</code>, the knob animates back to its initial value after mouse/touch release.</td></tr>
         <tr><td>springDuration</td><td>number</td><td>1.0</td><td>Seconds for the spring animation to complete.</td></tr>
-        <tr><td>onChange</td><td>function</td><td>null</td><td><code>onChange(value[, control])</code> — called every time the value changes.</td></tr>
-        <tr><td>onRelease</td><td>function</td><td>null</td><td><code>onRelease(value[, control])</code> — called on mouse/touch release.</td></tr>
+        <tr><td>step</td><td>number</td><td>0</td><td>The value snaps to multiples of <code>step</code>. <code>0</code> means no snapping. If <code>decimals</code> is not given, it follows the step.</td></tr>
+        <tr><td>visible</td><td>boolean</td><td>true</td><td>Set <code>false</code> to start hidden. Show it later with <code>.show()</code>.</td></tr>
+        <tr><td>disabled</td><td>boolean</td><td>false</td><td>Drawn dimmed, ignores the mouse and fires no events. It keeps its value; code can still set <code>.value</code>.</td></tr>
+        <tr><td>onChange</td><td>function</td><td>null</td><td>Shortcut for <code>on('change', fn)</code>. Gets <code>(value, control)</code>.</td></tr>
+        <tr><td>onRelease</td><td>function</td><td>null</td><td>Shortcut for <code>on('release', fn)</code>. Gets <code>(value, control)</code>.</td></tr>
 </tbody>
+    </table>
+
+    <h3>Events</h3>
+    <table class="opts">
+      <thead><tr><th>Event</th><th>Arguments</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td>change</td><td>(value, control)</td><td>Fires every time the value changes while the person turns the knob.</td></tr>
+        <tr><td>release</td><td>(value, control)</td><td>Fires once when the person lets go.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Properties &amp; methods</h3>
+    <table class="opts">
+      <thead><tr><th>Property / method</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td><code>.value</code></td><td>The current value, a number. Setting it turns the knob and fires no events.</td></tr>
+        <tr><td><code>.on(event, fn)</code></td><td>Adds a handler. Also <code>.off(event, [fn])</code> and <code>.once(event, fn)</code>. All return the dial.</td></tr>
+        <tr><td><code>.show()</code> / <code>.hide()</code></td><td>Show or hide the dial. Both return the dial. <code>.visible</code> reads or sets the same thing.</td></tr>
+        <tr><td><code>.disabled</code></td><td>Read or set. See the <code>disabled</code> option.</td></tr>
+        <tr><td><code>.destroy()</code></td><td>Removes the dial for good.</td></tr>
+      </tbody>
     </table>
 
     <h3>Example</h3>
@@ -1132,7 +1221,7 @@
   readout: 'raw',
   decimals: 0,
   showScale: true,
-  onChange: v => console.log(v),
+  onChange: (value, control) => console.log(control.name, value),
 });</textarea>
       </div>
       <iframe class="example-frame" src="example.html?c=dial" width="170" height="170" scrolling="no" frameborder="0" loading="lazy" title="Dial live example"></iframe>
@@ -1162,7 +1251,7 @@
     <hr>
 
     <h2 id="multidial">MultiDial <span class="tag ext">Input</span></h2>
-    <p class="desc">Several <code>Dial</code> knobs arranged side-by-side in a single unit. A single <code>onChange</code>/<code>onRelease</code> fires whenever any dial changes, receiving a <code>name → value</code> object. A raised bevel panel frames the group. All dials share options by default; individual dials can override with per-dial objects.</p>
+    <p class="desc">Several <code>Dial</code> knobs arranged side-by-side in a single unit. It works like a small panel: <code>tone.on('change', fn)</code> hears every dial. The handler gets the changed dial's value and the dial itself; read all values with <code>control.panel.values</code> or <code>tone.values</code>. A raised bevel panel frames the group. All dials share options by default; individual dials can override with per-dial objects.</p>
 
     <div class="sig">new MultiDial(opts)</div>
 
@@ -1182,9 +1271,12 @@
         <tr><td>horizontal</td><td>boolean</td><td>true</td><td>When <code>true</code> (default), dials are arranged in a horizontal row. When <code>false</code>, dials are stacked in a vertical column.</td></tr>
         <tr><td>style</td><td>string</td><td>'classic'</td><td>Shared knob style — <code>'classic'</code>, <code>'rubber'</code>, <code>'grooved'</code>, <code>'pointer'</code> (overridable per-dial).</td></tr>
         <tr><td>gap</td><td>number</td><td>4</td><td>Pixel gap between adjacent dials.</td></tr>
-        <tr><td>name</td><td>string</td><td>auto</td><td>Identifier for this group. Each child dial also has its own <code>name</code> (defaults to its key with spaces/punctuation removed), which becomes the field key in <code>.values</code> and <code>.dial(name)</code>. Override a child's name via its per-dial object: <code>dials: { freq: { name: 'f', … } }</code>.</td></tr>
-        <tr><td>onChange</td><td>function</td><td>null</td><td><code>onChange({ name: value, … }[, control])</code> — called when any dial changes. Keys are each child dial's <code>.name</code> property (label with spaces/punctuation removed by default).</td></tr>
-        <tr><td>onRelease</td><td>function</td><td>null</td><td><code>onRelease({ name: value, … }[, control])</code> — called on mouse/touch release.</td></tr>
+        <tr><td>name</td><td>string</td><td>auto</td><td>Identifier for this group. Each child dial also has its own <code>name</code>: its key in lowerCamel case (<code>'BASS'</code> → <code>bass</code>, <code>'Low Cut'</code> → <code>lowCut</code>). That name is the key in <code>.values</code>, the argument to <code>.dial(name)</code> and the member name (<code>tone.bass</code>). Override a child's name via its per-dial object: <code>dials: { freq: { name: 'f', … } }</code>.</td></tr>
+        <tr><td>step</td><td>number</td><td>0</td><td>Shared snap step (overridable per-dial). <code>0</code> means no snapping.</td></tr>
+        <tr><td>visible</td><td>boolean</td><td>true</td><td>Set <code>false</code> to start hidden.</td></tr>
+        <tr><td>disabled</td><td>boolean</td><td>false</td><td>Disables every child dial. Each child keeps its own <code>disabled</code> setting.</td></tr>
+        <tr><td>onChange</td><td>function</td><td>null</td><td>Shortcut for <code>on('change', fn)</code>. Gets <code>(value, dial)</code> for the dial that moved.</td></tr>
+        <tr><td>onRelease</td><td>function</td><td>null</td><td>Shortcut for <code>on('release', fn)</code>. Gets <code>(value, dial)</code> for the dial that was let go.</td></tr>
         <tr><td>springBack</td><td>boolean</td><td>false</td><td>When <code>true</code>, all dials animate back to their initial values after release. Can be overridden per-dial.</td></tr>
         <tr><td>springDuration</td><td>number</td><td>1.0</td><td>Seconds for the spring animation to complete. Can be overridden per-dial.</td></tr>
         <tr><td>theme</td><td>object</td><td>{}</td><td>Shared theme override. See <a href="#themes">Themes</a>.</td></tr>
@@ -1195,9 +1287,23 @@
     <table class="opts">
       <thead><tr><th>Property / method</th><th>Description</th></tr></thead>
       <tbody>
-        <tr><td><code>.values</code></td><td>Getter — returns <code>{ name: value, … }</code> for all dials. Keys are each child's <code>.name</code> property (label with spaces/punctuation removed by default; override via <code>name</code> in the per-dial opts). Setter accepts same format.</td></tr>
+        <tr><td><code>.values</code></td><td>Returns <code>{ name: value, … }</code> for all dials. Keys are each child's <code>.name</code>. Set it with the same shape to change any subset; this fires no events.</td></tr>
+        <tr><td><code>.value</code></td><td>Same as <code>.values</code>.</td></tr>
         <tr><td><code>.dial(name)</code></td><td>Returns the child <code>Dial</code> whose <code>.name</code> matches, for direct access.</td></tr>
-        <tr><td><code>.disabled</code></td><td>Getter/setter — propagates to all child dials.</td></tr>
+        <tr><td><code>tone.name</code></td><td>Each child is also a member by name: <code>tone.bass</code> is the same as <code>tone.dial('bass')</code>.</td></tr>
+        <tr><td><code>.on(event, fn)</code></td><td>Adds a handler that hears every dial. Also <code>.off(event, [fn])</code> and <code>.once(event, fn)</code>. All return the MultiDial.</td></tr>
+        <tr><td><code>.show()</code> / <code>.hide()</code></td><td>Show or hide the whole group. Both return the MultiDial. <code>.visible</code> reads or sets the same thing.</td></tr>
+        <tr><td><code>.disabled</code></td><td>Read or set. A disabled MultiDial makes every dial act disabled.</td></tr>
+        <tr><td><code>.destroy()</code></td><td>Removes the group and its dials for good.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Events</h3>
+    <table class="opts">
+      <thead><tr><th>Event</th><th>Arguments</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td>change</td><td>(value, dial)</td><td>Fires while any dial turns. <code>value</code> is that dial's number; <code>dial</code> is the child. <code>dial.panel</code> is the MultiDial, so <code>dial.panel.values</code> gives all values.</td></tr>
+        <tr><td>release</td><td>(value, dial)</td><td>Fires once when the person lets go of a dial.</td></tr>
       </tbody>
     </table>
 
@@ -1216,7 +1322,8 @@
     'MID':    50,
     'TREBLE': 50,
   },
-  onChange: v => console.log(v),
+  // dial is the knob that moved; its name is lowerCamel: 'bass', 'mid', 'treble'
+  onChange: (value, dial) => console.log(dial.name, value),
 });</textarea>
       </div>
       <iframe class="example-frame" src="example.html?c=multidial" width="280" height="150" scrolling="no" frameborder="0" loading="lazy" title="MultiDial horizontal live example"></iframe>
@@ -1240,7 +1347,7 @@
     'TREBLE': { value: 8000, min: 20, max: 20000,
                 decimals: 0, style: 'pointer' },
   },
-  onChange: v => console.log(v),
+  onChange: (value, dial) => console.log(dial.panel.values),
 });</textarea>
       </div>
       <iframe class="example-frame" src="example.html?c=multidial_v" width="150" height="340" scrolling="no" frameborder="0" loading="lazy" title="MultiDial vertical live example"></iframe>

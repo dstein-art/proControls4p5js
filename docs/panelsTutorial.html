@@ -637,6 +637,7 @@
       <a href="advancedHelp.html#themes">Themes &amp; Styles</a>
       <a href="advancedHelp.html#events">Events</a>
       <a href="advancedHelp.html#lfo">LFO</a>
+      <a href="upgrading.html">Upgrading to 0.9</a>
     </div>
   </div>
   <span class="sep">·</span>
@@ -666,7 +667,9 @@
     (an await-able dialog that blocks the canvas until the user saves or cancels), the <strong>Bevel</strong>
     (a decorative separator line), the <strong>MessageDialog</strong> (a modal alert with buttons),
     and the <strong>InputDialog</strong> (a modal prompt for collecting text from the user). Each
-    control is explained in four steps, from a single line of code up to real-world usage patterns.
+    control is explained step by step, from a single line of code up to real-world usage patterns.
+    The Panel gets the most steps: finding controls by name and by index, reading and setting values,
+    hiding and disabling, and loading a whole panel from a file.
     Every code block is <strong>live and editable</strong> — click inside one, make a change, and the
     preview updates automatically.
     <div class="prereq">
@@ -698,7 +701,8 @@
       Think of it like a rack unit on a hardware synthesizer — you drop controls inside and they
       scroll as a unit if there are too many to fit. Panels can be minimized, dragged around the
       canvas, and resized by the user at runtime. You build the contents by calling
-      <code>pnl.add(control)</code> for each control you want inside.
+      <code>pnl.add(control)</code> for each control you want inside. After that, the panel knows
+      each control by name, so <code>pnl.freq</code> is the control named <code>freq</code>.
     </p>
 
     <!-- Step 1 -->
@@ -766,8 +770,9 @@ pnl.add(new AnalogSwitch({
         <iframe class="example-frame" src="example.html?c=panel" width="320" height="240" scrolling="no" frameborder="0" loading="lazy" title="Panel with controls"></iframe>
       </div>
       <div class="note">
-        <strong>Tip:</strong> Controls added to a Panel still have their own <code>onChange</code>
-        callbacks — wire them up the same way you would on the canvas directly.
+        <strong>Tip:</strong> Controls added to a Panel still have their own events — use the
+        <code>onChange</code> option or <code>ctrl.on('change', fn)</code> the same way you would on the
+        canvas. The panel hears them too (see Step 4).
       </div>
     </div>
 
@@ -814,13 +819,15 @@ for (let i = 0; i < 4; i++) {
     <div class="step">
       <div class="step-header">
         <span class="step-badge">Step 4</span>
-        <span class="step-title">Reading values with <code>onRelease</code> and <code>.values</code></span>
+        <span class="step-title">Hearing every control with <code>on('change')</code> and <code>.values</code></span>
       </div>
       <p class="step-body">
-        The Panel fires <code>onRelease</code> whenever the user finishes interacting with any child
-        control. You can read <code>pnl.values</code> at any time — it returns an object keyed by
-        each child control's <code>label</code>, with the current value. This is the easiest way to
-        snapshot all the controls in a panel at once.
+        <code>pnl.on('change', fn)</code> hears every control in the panel. The function gets
+        <code>(value, control)</code>: the value of the control that moved, and the control itself.
+        <code>release</code> works the same way and fires when the user lets go. To read everything
+        at once, use <code>pnl.values</code>. It returns an object keyed by each control's name, with
+        the current value. The name comes from the <code>label</code> in lowerCamel, so
+        <code>'FREQ'</code> becomes <code>freq</code> and <code>'Low Cut'</code> becomes <code>lowCut</code>.
       </p>
       <div class="example-row">
         <div class="live-editor">
@@ -829,8 +836,10 @@ for (let i = 0; i < 4; i++) {
   x: 20, y: 18,
   width: 280, height: 200,
   label: 'CHANNEL STRIP',
-  onRelease: () => console.log(JSON.stringify(pnl.values)),
 });
+// Hears every control in the panel
+pnl.on('change', (value, control) => console.log(control.name, value));
+pnl.on('release', () => console.log(JSON.stringify(pnl.values)));
 pnl.add(new Dial({
   x: 20, y: 20,
   size: 70, min: 0, max: 100, value: 65,
@@ -855,6 +864,220 @@ pnl.add(new AnalogSwitch({
       <div class="tip">
         <strong>Tip:</strong> Read <code>pnl.values</code> inside your <code>draw()</code> loop
         without any callbacks if you prefer — it always reflects the current state of all child controls.
+        Need everything inside a handler? Use <code>control.panel.values</code>: every control knows its panel.
+      </div>
+    </div>
+
+    <!-- Step 5 -->
+    <div class="step">
+      <div class="step-header">
+        <span class="step-badge">Step 5</span>
+        <span class="step-title">Controls by name, and setting values with <code>set()</code></span>
+      </div>
+      <p class="step-body">
+        After <code>pnl.add()</code>, each control is a member of the panel: <code>pnl.freq</code> is
+        the control named <code>freq</code>. You don't need a variable for every control.
+        To change several values at once, use <code>pnl.set({ freq: 80, gain: 0.3 })</code> or write
+        <code>pnl.values = { … }</code>. Only the names you list change, and no change events fire, so
+        loading a preset doesn't set off your handlers. Click the Preset switch to try it.
+      </p>
+      <div class="example-row">
+        <div class="live-editor">
+          <div class="live-hint">editable — click A / B to load a preset</div>
+          <textarea class="live-code" spellcheck="false">const presets = {
+  A: { freq: 20, gain: 0.8 },
+  B: { freq: 80, gain: 0.3 },
+};
+const pnl = new Panel({
+  x: 20, y: 18,
+  width: 280, height: 200,
+  label: 'PRESETS',
+});
+pnl.add(new Dial({
+  x: 20, y: 20,
+  size: 70, min: 0, max: 100, value: 20,
+  label: 'Freq', readout: 'raw', decimals: 0,
+}));
+pnl.add(new AnalogSlider({
+  x: 120, y: 20,
+  width: 44, height: 150,
+  min: 0, max: 1, value: 0.8,
+  label: 'Gain', readout: 'db',
+}));
+pnl.add(new Switch({
+  x: 190, y: 50,
+  width: 52,
+  states: ['A', 'B'],
+  label: 'Preset',
+  onChange: value => pnl.set(presets[value]),   // set() fires no events
+}));
+// Each control by name: the label in lowerCamel
+pnl.freq.on('release', value => console.log('freq', value));</textarea>
+        </div>
+        <iframe class="example-frame" src="example.html?c=panel" width="320" height="240" scrolling="no" frameborder="0" loading="lazy" title="Panel set values"></iframe>
+      </div>
+      <div class="note">
+        <strong>Note:</strong> a name can't be reached this way if Panel already uses it, such as
+        <code>values</code>, <code>add</code>, <code>show</code> or <code>label</code>. ProControls warns once
+        in the console. Give the control another <code>name</code>, such as <code>name: 'showGrid'</code>.
+      </div>
+    </div>
+
+    <!-- Step 6 -->
+    <div class="step">
+      <div class="step-header">
+        <span class="step-badge">Step 6</span>
+        <span class="step-title">Controls by index with <code>pnl[i]</code></span>
+      </div>
+      <p class="step-body">
+        <code>pnl[0]</code> is the first control you added, <code>pnl[1]</code> the second, and so on.
+        Assigning changes the order: <code>pnl[i] = ctrl</code> puts <code>ctrl</code> in slot
+        <code>i</code>. If <code>ctrl</code> is already in the panel, the two swap places, so
+        <code>[pnl[0], pnl[1]] = [pnl[1], pnl[0]]</code> swaps the first two. A new control replaces the
+        old one, which leaves the panel but is not destroyed. <code>pnl[n] = ctrl</code>, where
+        <code>n</code> is the number of controls, adds at the end; going further past the end warns and
+        does nothing. The order doesn't move anything by itself, so this example places each dial by
+        its index.
+      </p>
+      <div class="example-row">
+        <div class="live-editor">
+          <div class="live-hint">editable — click SWAP to swap the first two dials</div>
+          <textarea class="live-code" spellcheck="false">const pnl = new Panel({
+  x: 100, y: 18,
+  width: 210, height: 200,
+  label: 'ORDER',
+});
+['Low', 'Mid', 'High'].forEach(label => pnl.add(new Dial({
+  x: 0, y: 40, size: 50, min: 0, max: 10, value: 5,
+  label, readout: 'raw', decimals: 0,
+})));
+// Place each dial by its index
+function layout() {
+  for (let i = 0; pnl[i]; i++) pnl[i].x = 15 + i * 65;
+}
+layout();
+
+new Switch({
+  x: 20, y: 60, width: 60, height: 40,
+  states: ['SWAP'], label: 'Order',
+  onPress: () => {
+    [pnl[0], pnl[1]] = [pnl[1], pnl[0]];
+    layout();
+    console.log(Object.keys(pnl.values));
+  },
+});</textarea>
+        </div>
+        <iframe class="example-frame" src="example.html?c=panel" width="320" height="240" scrolling="no" frameborder="0" loading="lazy" title="Panel index"></iframe>
+      </div>
+    </div>
+
+    <!-- Step 7 -->
+    <div class="step">
+      <div class="step-header">
+        <span class="step-badge">Step 7</span>
+        <span class="step-title">Hiding, disabling and moving controls</span>
+      </div>
+      <p class="step-body">
+        <code>pnl.hide()</code> and <code>pnl.show()</code> hide and show the panel with everything in it.
+        <code>pnl.disabled = true</code> dims the panel: its controls keep their values but ignore the
+        mouse and fire no events. Each control keeps its own <code>disabled</code> setting, so it comes
+        back as it was. <code>pnl.remove(ctrl)</code> takes a control out <em>without</em> destroying it,
+        so you can add it to another panel. To delete a control for good, call <code>ctrl.destroy()</code>;
+        <code>pnl.destroy()</code> deletes the panel and everything in it.
+      </p>
+      <div class="example-row">
+        <div class="live-editor">
+          <div class="live-hint">editable — try Move, Lock and Right</div>
+          <textarea class="live-code" spellcheck="false">const left  = new Panel({ x: 10,  y: 10, width: 145, height: 150, label: 'LEFT' });
+const right = new Panel({ x: 165, y: 10, width: 145, height: 150, label: 'RIGHT' });
+const mix = left.add(new Dial({ x: 35, y: 20, size: 70, label: 'Mix', readout: 'percent' }));
+
+// remove() keeps the dial, so it can go into the other panel
+new Switch({
+  x: 20, y: 172, width: 70, height: 40,
+  states: ['MOVE'], label: 'Move',
+  onPress: () => {
+    const from = mix.panel;
+    const to = from === left ? right : left;
+    from.remove(mix);
+    to.add(mix);
+  },
+});
+// A disabled panel dims, and its controls ignore the mouse
+new Switch({
+  x: 125, y: 172, width: 70, height: 40,
+  states: ['OFF', 'ON'], label: 'Lock',
+  onChange: value => { left.disabled = right.disabled = value === 'ON'; },
+});
+// hide() and show() return the panel
+new Switch({
+  x: 230, y: 172, width: 70, height: 40,
+  states: ['SHOW', 'HIDE'], label: 'Right',
+  onChange: value => { value === 'HIDE' ? right.hide() : right.show(); },
+});</textarea>
+        </div>
+        <iframe class="example-frame" src="example.html?c=panel" width="320" height="240" scrolling="no" frameborder="0" loading="lazy" title="Panel hide disable remove"></iframe>
+      </div>
+      <div class="tip">
+        <strong>Tip:</strong> <code>pnl.remove()</code> with no argument destroys the panel, the same as
+        <code>pnl.destroy()</code>. Before 0.9, <code>remove()</code> always meant destroy; now
+        <code>pnl.remove(ctrl)</code> keeps the control.
+      </div>
+    </div>
+
+    <!-- Step 8 -->
+    <div class="step">
+      <div class="step-header">
+        <span class="step-badge">Step 8</span>
+        <span class="step-title">Loading a panel from a file with <code>loadPanel()</code></span>
+      </div>
+      <p class="step-body">
+        Instead of writing every <code>pnl.add()</code>, you can describe the panel as data and call
+        <code>loadPanel()</code>. The data lists the panel's <code>width</code> and <code>height</code> and
+        its <code>elements</code>. Each element has a <code>type</code> (the class name), a
+        <code>name</code>, <code>x</code> and <code>y</code>, and any other options. An element's
+        <code>events</code> list names a sketch function to call, such as
+        <code>[{ "on": "change", "call": "freqChanged" }]</code>. The function is looked up when the event
+        fires. In your own sketch, save the data as <code>interfaces/strip.interface.json</code> and call
+        <code>strip = await loadPanel('strip')</code>. Here the text goes in <code>ProControls.panels</code>
+        instead, so <code>loadPanel('strip')</code> finds it straight away, without fetching.
+      </p>
+      <div class="example-row">
+        <div class="live-editor">
+          <div class="live-hint">editable — turn Freq and watch the console</div>
+          <textarea class="live-code" spellcheck="false">ProControls.panels['strip'] = `{
+  "width": 280, "height": 200, "label": "STRIP", "x": 20, "y": 18,
+  "elements": [
+    { "type": "Dial", "name": "freq", "x": 20, "y": 20, "size": 70,
+      "min": 0, "max": 100, "value": 65,
+      "label": "Freq", "readout": "raw", "decimals": 0,
+      "events": [{ "on": "change", "call": "freqChanged" }] },
+    { "type": "AnalogSlider", "name": "gain", "x": 120, "y": 20,
+      "width": 44, "height": 150, "value": 0.75,
+      "label": "Gain", "readout": "db" },
+    { "type": "Switch", "name": "power", "x": 190, "y": 50, "width": 52,
+      "states": ["OFF", "ON"], "label": "Power" }
+  ]
+}`;
+
+let strip;
+function setup() {
+  createCanvas(320, 240);
+  strip = loadPanel('strip');    // a Panel, members by name
+  strip.power.value = 'ON';
+}
+function draw() { ProControls.background(); }
+
+function freqChanged(value, control) {
+  console.log(control.name, value, strip.values);
+}</textarea>
+        </div>
+        <iframe class="example-frame" src="example.html?c=panel" width="320" height="240" scrolling="no" frameborder="0" loading="lazy" title="loadPanel"></iframe>
+      </div>
+      <div class="note">
+        <strong>Note:</strong> fetching a file needs a web server. With p5 1.x, <code>draw()</code> may run
+        before an awaited <code>loadPanel()</code> finishes, so check the panel exists before using it.
+        See <a href="panelsHelp.html#loadPanel">loadPanel</a> for the full format.
       </div>
     </div>
   </div>
@@ -1040,6 +1263,48 @@ async function mousePressed() {
         Since <code>mousePressed</code> fires on every click, a second click while the modal is already
         showing would otherwise try to open it again. The guard <code>if (modal.isOpen) return;</code>
         prevents this.
+      </div>
+    </div>
+
+    <!-- Step 5 -->
+    <div class="step">
+      <div class="step-header">
+        <span class="step-badge">Step 5</span>
+        <span class="step-title">Events instead of <code>await</code></span>
+      </div>
+      <p class="step-body">
+        <code>show()</code> returns the modal itself. You can <code>await</code> it as above, or skip
+        <code>await</code> and listen for events. <code>submit</code> fires on Save with
+        <code>(values, modal)</code>. <code>button</code> fires on either button with
+        <code>(index, label, modal)</code>: <code>0, 'Save'</code> or <code>1, 'Cancel'</code>. You can also
+        write <code>modal.values</code> before opening, to fill the controls with the current settings.
+      </p>
+      <div class="example-row">
+        <div class="live-editor">
+          <div class="live-hint">editable — click the canvas, then Save or Cancel</div>
+          <textarea class="live-code" spellcheck="false">let modal;
+let volume = 80;
+
+function setup() {
+  createCanvas(340, 310);
+  modal = new ModalPanel({ label: 'Volume', width: 300 });
+  modal.add(new AnalogSlider({ name: 'volume', label: 'Volume', value: volume, min: 0, max: 100 }));
+  modal.on('submit', values => { volume = values.volume; });
+  modal.on('button', (index, label) => console.log('Clicked', index, label));
+}
+
+function draw() {
+  background(220);
+  text('Volume: ' + round(volume), 20, 30);
+}
+
+function mousePressed() {
+  if (modal.isOpen) return;
+  modal.values = { volume };   // start from the current setting
+  modal.show();                // no await needed
+}</textarea>
+        </div>
+        <iframe class="example-frame" src="example.html?c=modalPanel" width="340" height="310" scrolling="no" frameborder="0" loading="lazy" title="ModalPanel events"></iframe>
       </div>
     </div>
   </div><!-- /ModalPanel -->
@@ -1244,10 +1509,11 @@ new Dial({ x: 150, y: 108, size: 40, label: 'RETURN', readout: 'raw', decimals: 
         <span class="step-title">Responding to buttons with <code>onButton</code></span>
       </div>
       <p class="step-body">
-        The <code>onButton</code> callback fires when any button is clicked, passing the button's
-        index and label. Use the index to decide what action to take — <code>0</code> is the first
-        button (Cancel), the last index is the primary action. Click the buttons below and watch the
-        console!
+        The <code>onButton</code> callback fires when any button is clicked, passing
+        <code>(index, label, dialog)</code>. Use the index to decide what action to take — <code>0</code>
+        is the first button (Cancel), the last index is the primary action. After a click,
+        <code>dialog.value</code> is the clicked button's label. <code>onButton</code> is a shortcut for
+        <code>dlg.on('button', fn)</code>. Click the buttons below and watch the console!
       </p>
       <div class="example-row">
         <div class="live-editor">
@@ -1257,12 +1523,13 @@ new Dial({ x: 150, y: 108, size: 40, label: 'RETURN', readout: 'raw', decimals: 
   label: 'Confirm',
   message: 'Are you sure you want to discard all unsaved changes? This cannot be undone.',
   buttons: ['Cancel', 'Discard'],
-  onButton: (index, label) => {
+  onButton: (index, label, dialog) => {
     if (index === 1) {
       console.log('Discarding changes!');
     } else {
       console.log('Cancelled — keeping changes.');
     }
+    console.log('value:', dialog.value);   // the clicked label
   },
 });</textarea>
         </div>
@@ -1292,7 +1559,7 @@ const btn = new AnalogSwitch({
   states: ['CLEAR'],
   label: 'ACTION',
   momentary: true,
-  onChange: () => {
+  onPress: () => {   // a one-state switch never changes, so listen for press
     new MessageDialog({
       x: 20, y: 20,
       label: 'Confirm Clear',
@@ -1393,8 +1660,10 @@ const btn = new AnalogSwitch({
       </div>
       <p class="step-body">
         <code>onSubmit</code> fires when the user presses Enter or clicks the last button, passing
-        the typed string. <code>onButton</code> fires for any button click and also passes the string.
-        Use <code>onSubmit</code> for the primary action and <code>onButton</code> if you need to
+        <code>(value, dialog)</code>, where <code>value</code> is the typed string. <code>onButton</code>
+        fires for any button click with <code>(index, label, dialog)</code>; read the text as
+        <code>dialog.value</code>. <code>onChange</code> fires while the user types. Use
+        <code>onSubmit</code> for the primary action and <code>onButton</code> if you need to
         distinguish between buttons. Type in the field below and press Enter or click OK!
       </p>
       <div class="example-row">
@@ -1406,9 +1675,10 @@ const btn = new AnalogSwitch({
   message: 'Enter a new name for the channel:',
   inputPlaceholder: 'Channel name...',
   buttons: ['Cancel', 'OK'],
+  onChange: (value) => console.log('Typing:', value),
   onSubmit: (value) => console.log('Submitted:', value),
-  onButton: (index, label, value) => {
-    if (index === 1) console.log('OK clicked, value:', value);
+  onButton: (index, label, dialog) => {
+    if (index === 1) console.log('OK clicked, value:', dialog.value);
     else console.log('Cancelled');
   },
 });</textarea>
@@ -1439,7 +1709,7 @@ const btn = new AnalogSwitch({
   states: ['RENAME'],
   label: 'PRESET',
   momentary: true,
-  onChange: () => {
+  onPress: () => {   // a one-state switch never changes, so listen for press
     new InputDialog({
       x: 20, y: 20,
       label: 'Rename Preset',

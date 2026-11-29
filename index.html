@@ -571,6 +571,7 @@
       <a href="docs/advancedHelp.html#saving-data">Saving Data</a>
       <a href="docs/advancedHelp.html#themes">Themes &amp; Styles</a>
       <a href="docs/advancedHelp.html#events">Events</a>
+      <a href="docs/upgrading.html">Upgrading to 0.9</a>
     </div>
   </div>
   <span class="sep">·</span>
@@ -653,7 +654,7 @@
     <div class="col-card">
       <div class="col-card-header">
         <h3>MultiSlider</h3>
-        <p>Bank of faders in one unit — ideal for EQ strips or mixer channels. Fires a single onChange with all values.</p>
+        <p>Bank of faders in one unit — ideal for EQ strips or mixer channels. One onChange hears every fader; <code style="font-size:11px">.values</code> gives them all.</p>
       </div>
       <div class="col-card-preview">
         <iframe src="docs/example.html?c=multislider_styles&s=black" width="220" height="215" scrolling="no" frameborder="0" loading="lazy" title="MultiSlider example"></iframe>
@@ -689,7 +690,7 @@
     <div class="col-card">
       <div class="col-card-header">
         <h3>MultiDial</h3>
-        <p>Bank of rotary knobs in horizontal or vertical layout. Single onChange fires with all values.</p>
+        <p>Bank of rotary knobs in horizontal or vertical layout. One onChange hears every knob; <code style="font-size:11px">.values</code> gives them all.</p>
       </div>
       <div class="col-card-preview">
         <iframe src="docs/example.html?c=multidial&s=blue" width="280" height="150" scrolling="no" frameborder="0" loading="lazy" title="MultiDial example"></iframe>
@@ -737,7 +738,7 @@
     <div class="col-card">
       <div class="col-card-header">
         <h3>Switch</h3>
-        <p>Multi-state toggle — binary on/off or n-state selector. Fires onChange with the new state index and label.</p>
+        <p>Multi-state toggle — binary on/off or n-state selector. Fires onChange with the new state's label.</p>
       </div>
       <div class="col-card-preview">
         <iframe src="docs/example.html?c=switchn&s=brushed" width="130" height="175" scrolling="no" frameborder="0" loading="lazy" title="Switch example"></iframe>
@@ -773,7 +774,7 @@
     <div class="col-card">
       <div class="col-card-header">
         <h3>TagSelector</h3>
-        <p>Multi-select word-cloud picker. Toggle individual tags on or off; onChange reports the full selection set.</p>
+        <p>Multi-select word-cloud picker. Toggle individual tags on or off; onChange reports the selected tags.</p>
       </div>
       <div class="col-card-preview">
         <iframe src="docs/example.html?c=tagSelector&s=blue" width="260" height="160" scrolling="no" frameborder="0" loading="lazy" title="TagSelector example"></iframe>
@@ -817,7 +818,7 @@
     <div class="col-card">
       <div class="col-card-header">
         <h3>Panel</h3>
-        <p>Draggable, scrollable container for grouping controls. Add any control with <code style="font-size:11px">pnl.add()</code>. Create a single onChange/onRelease handler for all controls in the panel.</p>
+        <p>Draggable, scrollable container for grouping controls. Add any control with <code style="font-size:11px">pnl.add()</code>. One onChange/onRelease handler hears every control in the panel; <code style="font-size:11px">pnl.values</code> reads them all.</p>
       </div>
       <div class="col-card-preview">
         <iframe src="docs/example.html?c=panel&s=black" width="320" height="240" scrolling="no" frameborder="0" loading="lazy" title="Panel example"></iframe>

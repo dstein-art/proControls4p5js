@@ -14,7 +14,7 @@ Each example is a `<div class="example-row">` containing a `<textarea class="liv
 
 | File | What to edit |
 |---|---|
-| `docs/example.html` | `DEFAULTS` object (lines ~259–1140) — default code for each control type |
+| `docs/example.html` | `DEFAULTS` object (lines ~260–1150) — default code for each control type |
 | `docs/slidersHelp.html` | Live examples for sliders and dials |
 | `docs/buttonsHelp.html` | Live examples for buttons and pads |
 | `docs/selectorsHelp.html` | Live examples for switches and selectors |
@@ -34,6 +34,7 @@ const vol = new AnalogSlider({
   x: 20, y: 20,
   label: 'VOL',
   readout: 'db',
+  onChange: (value, slider) => console.log(value),
 });
 </textarea>
 ```
@@ -70,7 +71,7 @@ const myControl = new AnalogSlider({
 If you're adding examples for a control that has no entry in `DEFAULTS` yet:
 
 1. Open `docs/example.html`
-2. Find the `DEFAULTS` object (~line 259)
+2. Find the `DEFAULTS` object (~line 260)
 3. Add a new key matching the control's class name in camelCase:
 
 ```js
@@ -98,7 +99,7 @@ const SIZES = {
 
 ## Two code modes
 
-**Setup-only (default)** — your textarea code is the body of `setup()`. Just create controls:
+**Setup-only (default)** — your textarea code is the body of `setup()`. Just create controls. The preview sets the style from `?s=` and calls `ProControls.background()` each frame:
 
 ```js
 const vol = new AnalogSlider({ x: 20, y: 20, label: 'VOL' });
@@ -109,7 +110,7 @@ const vol = new AnalogSlider({ x: 20, y: 20, label: 'VOL' });
 ```js
 function setup() {
   createCanvas(300, 200);
-  ControlStyle = 'black';
+  ProControls.style = 'black';
 }
 
 function draw() {
@@ -117,3 +118,14 @@ function draw() {
   // custom drawing here
 }
 ```
+
+---
+
+## Writing example code for 0.9.0
+
+- Callbacks get `(value, control)`: `onChange: (value, dial) => …`.
+- Add handlers with `ctrl.on('change', fn)`. Don't write `ctrl.onChange = fn`; it is retired and warns.
+- Delete a control with `ctrl.destroy()`. `panel.remove(child)` only takes it out of the panel.
+- Use `ProControls.style`, `ProControls.background()` and `ProControls.reset()`. The old names are aliases.
+- Default names are lowerCamel: label `'FREQ'` gives `panel.freq` and `values.freq`.
+- Check your examples on p5 1.x and 2.x. They should show no errors and no ProControls warnings.

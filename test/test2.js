@@ -9,7 +9,8 @@ let heatmap;
 let myModal;
 
 function setupPanel(p) {
-  p.add(new XYPad({x:10,y:10,springBack:true,springDuration:30,min:-40,max:40}));
+  p.pad=new XYPad({x:10,y:10,springBack:true,springDuration:30,min:-40,max:40});
+  p.add(p.pad);
   p.started=false;
   p.osc1 = new p5.Oscillator("square");
   p.osc1.amp(1); 
@@ -17,7 +18,7 @@ function setupPanel(p) {
   p.osc2.amp(1); 
   p.startFreqSlider=new AnalogSlider({x:180,y:10,height:150,min:100,max:500,value:100});
   p.add(p.startFreqSlider);
-  p.onChange =panelChanged;
+  p.on('change', panelChanged);
 }
 
 function setup() {
@@ -85,11 +86,11 @@ function setup() {
 
 }
 
-function panelChanged(value,o) {
+function panelChanged(value,control) {
+  const o=control.panel;   // the panel that holds the control that moved
 
-  //print(o.startFreq.value);
-  let f1=o.values.XYPad1.x+o.startFreqSlider.value;
-  let f2=o.values.XYPad1.y+o.startFreqSlider.value;
+  let f1=o.pad.value.x+o.startFreqSlider.value;
+  let f2=o.pad.value.y+o.startFreqSlider.value;
 
   o.osc1.freq(f1);
   o.osc2.freq(f2);

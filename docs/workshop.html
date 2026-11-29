@@ -536,7 +536,7 @@
         <div class="session-title">Building Interactive Control Surfaces</div>
         <div class="session-desc">Explore sliders, dials, buttons, and selectors. Learn how to handle user input with callbacks.</div>
         <div class="session-topics">
-          <strong>Topics:</strong> AnalogSlider, Dial, Switch, XY Pad, onChange callbacks, value constraints
+          <strong>Topics:</strong> AnalogSlider, Dial, Switch, XY Pad, on('change') events, value constraints
         </div>
       </div>
 
@@ -554,7 +554,7 @@
         <div class="session-title">Customizing Appearance</div>
         <div class="session-desc">Discover ProControls' 8 built-in themes and customize controls to match your vision.</div>
         <div class="session-topics">
-          <strong>Topics:</strong> Built-in themes, ControlStyle, custom colors, theme switching
+          <strong>Topics:</strong> Built-in themes, ProControls.style, custom colors, theme switching
         </div>
       </div>
 
@@ -586,24 +586,28 @@
     <p>ProControls follows consistent patterns that make it intuitive to learn:</p>
     <ul>
       <li>Creating controls with options objects</li>
-      <li>Callbacks: onChange, onRelease, onClick, onSelect</li>
-      <li>Getting and setting control values programmatically</li>
-      <li>Removing and updating controls</li>
-      <li>The proControls() array for managing instances</li>
+      <li>Events with on(): change, release, press, click, select</li>
+      <li>Getting and setting control values with .value</li>
+      <li>Showing, hiding, disabling and destroying controls</li>
+      <li>The ProControls namespace: style, background, reset</li>
     </ul>
 
-    <h3>2. Working with Callbacks</h3>
-    <p>Master the event system that connects controls to your sketch:</p>
-    <div class="code-block"><span class="kw">const</span> slider = <span class="kw">new</span> <span class="fn">AnalogSlider</span>({
+    <h3>2. Working with Events</h3>
+    <p>Master the event system that connects controls to your sketch. Every handler gets the value and the control:</p>
+    <div class="code-block"><span class="kw">let</span> shade = 0;
+
+<span class="kw">const</span> slider = <span class="kw">new</span> <span class="fn">AnalogSlider</span>({
   x: 20, y: 15,
+  label: <span class="str">'Shade'</span>,
   <span class="cm">// Called while user drags</span>
-  onChange: (value) => {
-    background(100 + value * 155);
-  },
-  <span class="cm">// Called when user releases</span>
-  onRelease: (value) => {
-    console.<span class="fn">log</span>(<span class="str">'Final:'</span>, value);
+  onChange: (value, control) => {
+    shade = value * 255;
   }
+});
+
+<span class="cm">// Called when user releases</span>
+slider.<span class="fn">on</span>(<span class="str">'release'</span>, (value, control) => {
+  console.<span class="fn">log</span>(control.name, <span class="str">'final:'</span>, value);   <span class="cm">// "shade final: 0.6"</span>
 });</div>
 
     <h3>3. Unique Features</h3>
@@ -672,7 +676,7 @@
     <h3>With ProControls: ~3 lines of code</h3>
     <div class="code-block" style="background: #0f1f0f; border-color: #1a3a1a;"><span class="kw">const</span> slider = <span class="kw">new</span> <span class="fn">AnalogSlider</span>({
   x: 100, y: 100,
-  onChange: (v) => console.<span class="fn">log</span>(v)
+  onChange: (value, control) => console.<span class="fn">log</span>(value)
 });</div>
 
     <div class="highlight">
@@ -688,20 +692,24 @@
     <div class="code-block"><span class="kw">&lt;script</span> <span class="fn">src</span>=<span class="str">"path/to/ProControls.js"</span><span class="kw">&gt;&lt;/script&gt;</span></div>
 
     <h3>2. Create Your First Control</h3>
-    <div class="code-block"><span class="kw">function</span> <span class="fn">setup</span>() {
+    <div class="code-block"><span class="kw">ProControls</span>.style = <span class="str">'black'</span>;
+
+<span class="kw">let</span> brightness;
+
+<span class="kw">function</span> <span class="fn">setup</span>() {
   <span class="fn">createCanvas</span>(400, 400);
 
-  <span class="kw">new</span> <span class="fn">AnalogSlider</span>({
+  brightness = <span class="kw">new</span> <span class="fn">AnalogSlider</span>({
     x: 20, y: 20,
     label: <span class="str">'Brightness'</span>,
-    onChange: (v) => {
-      <span class="fn">background</span>(v * 255);
-    }
+    onChange: (value, control) => <span class="fn">print</span>(value)
   });
 }
 
 <span class="kw">function</span> <span class="fn">draw</span>() {
-  <span class="fn">proControlBackground</span>();
+  <span class="kw">ProControls</span>.<span class="fn">background</span>();
+  <span class="fn">fill</span>(brightness.value * 255);
+  <span class="fn">circle</span>(250, 200, 150);
 }</div>
 
     <h3>3. Explore More</h3>

@@ -668,6 +668,7 @@
       <a href="advancedHelp.html#themes">Themes &amp; Styles</a>
       <a href="advancedHelp.html#events">Events</a>
       <a href="advancedHelp.html#lfo">LFO</a>
+      <a href="upgrading.html">Upgrading to 0.9</a>
     </div>
   </div>
   <span class="sep">·</span>
@@ -835,6 +836,8 @@ const mySlider = new AnalogSlider();</textarea>
         <strong>complete sketch</strong> — it has its own <code>setup()</code> and <code>draw()</code>,
         just like a sketch in your own project. The fader sets the base size of a circle that gently
         pulses on its own; drag it and the artwork responds instantly.
+        <code>ProControls.background()</code> clears the canvas with the controls' theme colour;
+        a plain <code>background()</code> works too.
       </p>
       <div class="example-row">
         <div class="live-editor">
@@ -851,7 +854,7 @@ function setup() {
 }
 
 function draw() {
-  proControlBackground();
+  ProControls.background();
   // Read size.value every frame to drive the artwork
   fill(30, 140, 220); noStroke();
   circle(210, 120, size.value + sin(frameCount * 0.08) * 18);
@@ -862,8 +865,10 @@ function draw() {
       <div class="tip">
         <strong>Tip:</strong> Reading <code>slider.value</code> in <code>draw()</code> is perfect for
         visuals that update every frame. For one-off actions when the value changes — like logging or
-        triggering a sound — use the <code>onChange</code> and <code>onRelease</code> callbacks shown in
-        the <a href="#multislider">MultiSlider</a> section below.
+        triggering a sound — listen for events: <code>size.on('change', (value, control) =&gt; …)</code>
+        fires while the fader moves, and <code>size.on('release', …)</code> fires when you let go.
+        The <code>onChange</code> and <code>onRelease</code> options are shortcuts for the same thing.
+        See the <a href="#multislider">MultiSlider</a> section below for an example.
       </div>
     </div>
   </div>
@@ -1010,7 +1015,7 @@ function setup() {
 }
 
 function draw() {
-  proControlBackground();
+  ProControls.background();
   // Read speed.value every frame to spin the square
   translate(215, 120);
   rotate(frameCount * speed.value);
@@ -1021,8 +1026,9 @@ function draw() {
         <iframe class="example-frame" src="example.html?c=dial_art" width="320" height="240" scrolling="no" frameborder="0" loading="lazy" title="Dial drives artwork"></iframe>
       </div>
       <div class="tip">
-        <strong>Tip:</strong> The <code>onChange</code> and <code>onRelease</code> callbacks also work on
-        dials — see the <a href="#multidial">MultiDial</a> section for an example that logs values as you
+        <strong>Tip:</strong> Dials have the same events: <code>speed.on('change', (value, control) =&gt; …)</code>
+        and <code>speed.on('release', …)</code>, or the <code>onChange</code> / <code>onRelease</code> options.
+        See the <a href="#multidial">MultiDial</a> section for an example that logs values as you
         turn the knob.
       </div>
     </div>
@@ -1041,8 +1047,8 @@ function draw() {
     <p class="ctrl-desc">
       A <strong>MultiSlider</strong> groups several faders together into one unit — like the channel
       strip on a mixing board or the band controls on a graphic equalizer. All the sliders share the
-      same settings (range, height, style) but can have independent values. One <code>onChange</code>
-      callback fires whenever any of the sliders moves.
+      same settings (range, height, style) but can have independent values. One <code>change</code>
+      handler hears every slider in the bank.
     </p>
 
     <!-- Step 1 -->
@@ -1055,6 +1061,8 @@ function draw() {
         Give the <code>sliders</code> option a set of names and starting values.
         ProControls creates a separate fader for each one and lines them up side by side.
         The key (e.g. <code>'BASS'</code>) becomes the label; the number is the starting value.
+        Each slider also gets a <code>name</code> made from its key in lowerCamel case:
+        <code>'BASS'</code> becomes <code>bass</code>, and <code>'LOW MID'</code> becomes <code>lowMID</code>.
       </p>
       <div class="example-row">
         <div class="live-editor">
@@ -1146,10 +1154,10 @@ const eq = new MultiSlider({
         <span class="step-title">Reading all values at once</span>
       </div>
       <p class="step-body">
-        Unlike a single slider, <code>onChange</code> on a MultiSlider gives you an <em>object</em>
-        with the current value of every slider — not just the one that moved. The keys are the
-        slider labels (spaces and punctuation removed). This makes it easy to read all values in
-        one place, no matter which fader is moving.
+        A MultiSlider's <code>change</code> handler gets two things: the <code>value</code> of the
+        slider that moved, and that <code>slider</code> itself. Use <code>slider.name</code> to see
+        which one it was. To read <em>every</em> value at once, use <code>slider.panel.values</code>
+        (the slider's panel is the MultiSlider) — an object whose keys are the slider names.
       </p>
       <div class="example-row">
         <div class="live-editor">
@@ -1162,16 +1170,18 @@ const eq = new MultiSlider({
   min: -12, max: 12,
   readout: 'raw', decimals: 1,
   sliders: { '60Hz': 0, '250Hz': 0, '2kHz': 3, '8kHz': 0 },
-  // vals is an object: { '60Hz': 0, '250Hz': 0, ... }
-  onChange: vals => console.log(JSON.stringify(vals)),
-  onRelease: vals => console.log('Final: ' + JSON.stringify(vals)),
+  // value = the moved slider's value, slider = that slider
+  onChange: (value, slider) => console.log(slider.name + ': ' + value),
+  // slider.panel.values is every value: { '60Hz': 0, '250Hz': 0, ... }
+  onRelease: (value, slider) => console.log('Final: ' + JSON.stringify(slider.panel.values)),
 });</textarea>
         </div>
         <iframe class="example-frame" src="example.html?c=multislider" width="350" height="265" scrolling="no" frameborder="0" loading="lazy" title="MultiSlider data handling"></iframe>
       </div>
       <div class="tip">
-        <strong>Tip:</strong> Access a single slider by name with <code>eq.slider('60Hz').value</code>,
-        or read all values at once with <code>eq.values</code> (returns the same object as <code>onChange</code>).
+        <strong>Tip:</strong> Access a single slider by name with <code>eq.slider('60Hz').value</code>
+        or <code>eq['60Hz'].value</code> (brackets because the name starts with a digit; a name like
+        <code>bass</code> works as <code>eq.bass</code>). Read all values at any time with <code>eq.values</code>.
       </div>
     </div>
   </div>
@@ -1189,8 +1199,8 @@ const eq = new MultiSlider({
     <p class="ctrl-desc">
       A <strong>MultiDial</strong> is exactly like a MultiSlider, but uses rotary knobs instead of
       faders. Think of the bass, mid, and treble knobs on a guitar amp or the EQ section of a
-      synthesizer. The knobs sit on a shared panel, and any knob you turn fires the shared
-      <code>onChange</code> callback.
+      synthesizer. The knobs sit on a shared panel, and one <code>change</code> handler hears
+      any knob you turn.
     </p>
 
     <!-- Step 1 -->
@@ -1288,9 +1298,10 @@ const tone = new MultiDial({
         <span class="step-title">Reading all values at once</span>
       </div>
       <p class="step-body">
-        Just like MultiSlider, the <code>onChange</code> callback receives an object with every
-        knob's current value — no matter which one you turned. Turn any knob in the example
-        below to see all three values update together.
+        Just like MultiSlider, the <code>change</code> handler gets the turned knob's
+        <code>value</code> and the <code>dial</code> itself. <code>dial.panel.values</code> holds
+        every knob's current value, keyed by name (<code>bass</code>, <code>mid</code>,
+        <code>treble</code>). Turn any knob in the example below to see all three values.
       </p>
       <div class="example-row">
         <div class="live-editor">
@@ -1303,15 +1314,16 @@ const tone = new MultiDial({
   min: 0, max: 100,
   readout: 'raw', decimals: 0,
   dials: { 'BASS': 50, 'MID': 50, 'TREBLE': 50 },
-  onChange: vals => console.log(JSON.stringify(vals)),
-  onRelease: vals => console.log('Released: ' + JSON.stringify(vals)),
+  onChange: (value, dial) => console.log(JSON.stringify(dial.panel.values)),
+  onRelease: (value, dial) => console.log('Released ' + dial.name + ' at ' + value),
 });</textarea>
         </div>
         <iframe class="example-frame" src="example.html?c=panel" width="320" height="240" scrolling="no" frameborder="0" loading="lazy" title="MultiDial data handling"></iframe>
       </div>
       <div class="tip">
-        <strong>Tip:</strong> Access a single knob by name with <code>tone.dial('BASS').value</code>,
-        or set multiple values at once: <code>tone.values = { BASS: 80, MID: 40 }</code>.
+        <strong>Tip:</strong> Access a single knob by name with <code>tone.bass.value</code>
+        (or <code>tone.dial('bass').value</code>), or set several values at once:
+        <code>tone.values = { bass: 80, mid: 40 }</code>. Setting values this way fires no events.
       </div>
     </div>
   </div>
@@ -1419,8 +1431,9 @@ const timeRange = new RangeSlider({
         <span class="step-title">Reading both values</span>
       </div>
       <p class="step-body">
-        The <code>onChange</code> callback for a RangeSlider receives <em>two</em> arguments:
-        <code>lo</code> (the low handle value) and <code>hi</code> (the high handle value).
+        A RangeSlider's value holds <em>both</em> handles: <code>{ low, high }</code>.
+        The <code>onChange</code> handler gets that object (and the slider as a second argument),
+        so you can pull out <code>low</code> and <code>high</code> directly.
         Drag either handle in the example below and watch both values update in the console.
       </p>
       <div class="example-row">
@@ -1434,12 +1447,12 @@ const filter = new RangeSlider({
   label: 'FILTER',
   min: 0, max: 1,
   valueLow: 0.2, valueHigh: 0.8,
-  // lo = low handle value, hi = high handle value
-  onChange: ({lo, hi}) => console.log(
-    'Low: ' + lo.toFixed(2) + '  High: ' + hi.toFixed(2)
+  // low = low handle value, high = high handle value
+  onChange: ({ low, high }) => console.log(
+    'Low: ' + low.toFixed(2) + '  High: ' + high.toFixed(2)
   ),
-  onRelease: ({lo, hi}) => console.log(
-    'Set: ' + lo.toFixed(2) + ' — ' + hi.toFixed(2)
+  onRelease: ({ low, high }) => console.log(
+    'Set: ' + low.toFixed(2) + ' — ' + high.toFixed(2)
   ),
 });</textarea>
         </div>
@@ -1447,7 +1460,8 @@ const filter = new RangeSlider({
       </div>
       <div class="tip">
         <strong>Tip:</strong> Read the handles programmatically at any time with
-        <code>filter.valueLow</code> and <code>filter.valueHigh</code> — for example inside your
+        <code>filter.value.low</code> and <code>filter.value.high</code> (or <code>filter.valueLow</code>
+        and <code>filter.valueHigh</code>) — for example inside your
         <code>draw()</code> loop to apply the range to whatever you are drawing.
       </div>
     </div>

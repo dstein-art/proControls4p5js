@@ -779,6 +779,7 @@
       <a href="advancedHelp.html#themes">Themes &amp; Styles</a>
       <a href="advancedHelp.html#events">Events</a>
       <a href="advancedHelp.html#lfo">LFO</a>
+      <a href="upgrading.html">Upgrading to 0.9</a>
     </div>
   </div>
   <span class="sep">·</span>
@@ -841,7 +842,7 @@
 
   <section id="menu">
     <h2>Menu <span class="tag ext">Input</span></h2>
-    <p class="desc">A menu bar that runs either along the top (<code>orientation: 'horizontal'</code>) or down the left side (<code>orientation: 'vertical'</code>). Items are defined as an array of strings; replace any string with an array to create a submenu — the first element of the array becomes the top-level label and the remaining elements are the submenu entries. Clicking a leaf item fires <code>onChange</code>; clicking a submenu parent toggles it open or closed.</p>
+    <p class="desc">A menu bar that runs either along the top (<code>orientation: 'horizontal'</code>) or down the left side (<code>orientation: 'vertical'</code>). Items are defined as an array of strings; replace any string with an array to create a submenu — the first element of the array becomes the top-level label and the remaining elements are the submenu entries. Picking a leaf item fires <code>press</code>, then <code>change</code> with <code>{ label, path }</code>. Letting go of the mouse fires <code>release</code>. Clicking a submenu parent toggles it open or closed.</p>
 
     <div class="sig">new Menu(opts)</div>
 
@@ -853,8 +854,11 @@
         <tr><td>orientation</td><td>string</td><td>'top'</td><td>Where the bar sits and which way submenus open: <code>'top'</code> — bar across the top, submenus open downward. <code>'bottom'</code> — bar across the bottom, submenus open upward. <code>'left'</code> — bar down the left side, submenus open rightward. <code>'right'</code> — bar down the right side, submenus open leftward. <code>'popup'</code> — floating vertical menu positioned at <code>x, y</code>; submenus and their arrow indicators automatically flip left or right depending on which half of the canvas the menu sits in.</td></tr>
         <tr><td>x, y</td><td>number</td><td>0, 0</td><td>Canvas position of the top-left corner of the menu bar.</td></tr>
         <tr><td>width</td><td>number</td><td>auto</td><td>Bar width. Horizontal: defaults to the total of all item widths. Vertical: defaults to the widest item label.</td></tr>
-        <tr><td>onChange</td><td>function</td><td>null</td><td><code>onChange({label, path}[, control])</code> — called when a leaf item is selected. <code>label</code> is the selected item's text; <code>path</code> is an array from root to selection, e.g. <code>['Edit', 'Undo']</code>.</td></tr>
-        <tr><td>disabled</td><td>boolean</td><td>false</td><td>Suppresses all interaction and draws a disabled overlay.</td></tr>
+        <tr><td>onChange</td><td>function</td><td>null</td><td>Shortcut for <code>on('change', fn)</code>. Called as <code>fn(value, control)</code> when a leaf item is chosen. <code>value</code> is <code>{ label, path }</code>: <code>label</code> is the item's text; <code>path</code> is an array from root to item, e.g. <code>['Edit', 'Undo']</code>.</td></tr>
+        <tr><td>onPress</td><td>function</td><td>null</td><td>Shortcut for <code>on('press', fn)</code>. Called as <code>fn(value, control)</code> when an item is picked, just before <code>change</code>.</td></tr>
+        <tr><td>onRelease</td><td>function</td><td>null</td><td>Shortcut for <code>on('release', fn)</code>. Called as <code>fn(value, control)</code> when the mouse is let go after picking an item.</td></tr>
+        <tr><td>visible</td><td>boolean</td><td>true</td><td><code>false</code> starts the menu hidden. Hidden menus are not drawn and ignore the mouse.</td></tr>
+        <tr><td>disabled</td><td>boolean</td><td>false</td><td>Starts disabled: drawn dimmed, ignores the mouse, fires no events.</td></tr>
         <tr><td>theme</td><td>object</td><td>{}</td><td>Partial theme override. See <a href="#themes">Themes</a>.</td></tr>
 </tbody>
     </table>
@@ -863,7 +867,37 @@
     <table class="opts">
       <thead><tr><th>Property</th><th>Description</th></tr></thead>
       <tbody>
+        <tr><td><code>.value</code></td><td>The last choice, <code>{ label, path }</code>, or <code>null</code> before the first one.</td></tr>
         <tr><td><code>.items</code></td><td>Read/write. Reassign to change the menu structure. Set <code>_layoutDirty = true</code> after changing to force a layout rebuild.</td></tr>
+        <tr><td><code>.visible</code></td><td>Read/write. <code>false</code> hides the menu.</td></tr>
+        <tr><td><code>.disabled</code></td><td>Read/write. <code>true</code> dims the menu; it ignores the mouse and fires no events.</td></tr>
+        <tr><td><code>.panel</code></td><td>The panel holding the menu, or <code>null</code>.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Events</h3>
+    <table class="opts">
+      <thead><tr><th>Event</th><th>Arguments</th><th>Option</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td>press</td><td>(value, control)</td><td>onPress</td><td>Fires when the person picks an item, with <code>{ label, path }</code>.</td></tr>
+        <tr><td>change</td><td>(value, control)</td><td>onChange</td><td>Fires right after <code>press</code>, with <code>{ label, path }</code> for the chosen item.</td></tr>
+        <tr><td>release</td><td>(value, control)</td><td>onRelease</td><td>Fires when the mouse is let go after picking an item.</td></tr>
+      </tbody>
+    </table>
+    <pre><code>menu.<span class="fn">on</span>(<span class="str">'change'</span>, (value, control) =&gt; {
+  <span class="fn">print</span>(value.label);           <span class="cmt">// 'Undo'</span>
+  <span class="fn">print</span>(value.path.<span class="fn">join</span>(<span class="str">' / '</span>)); <span class="cmt">// 'Edit / Undo'</span>
+});</code></pre>
+
+    <h3>Methods</h3>
+    <table class="opts">
+      <thead><tr><th>Method</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td><code>on(event, fn)</code></td><td>Adds a handler for <code>'press'</code>, <code>'change'</code> or <code>'release'</code>. You can add several. Returns the menu.</td></tr>
+        <tr><td><code>off(event, [fn])</code></td><td>Removes one handler, or all handlers for that event when <code>fn</code> is left out. Returns the menu.</td></tr>
+        <tr><td><code>once(event, fn)</code></td><td>Like <code>on()</code>, but the handler runs only the first time. Returns the menu.</td></tr>
+        <tr><td><code>show()</code> · <code>hide()</code></td><td>Shows or hides the menu. Returns the menu, so calls can be chained.</td></tr>
+        <tr><td><code>destroy()</code></td><td>Removes the menu for good: it stops drawing and fires no more events. <code>menu.remove()</code> still works as an alias.</td></tr>
       </tbody>
     </table>
 
@@ -880,7 +914,7 @@
     'View',
     ['Help', 'About', 'Docs'],
   ],
-  onChange: ({label, path}) => console.log(path),
+  onChange: (value) => console.log(value.path),
 });</textarea>
       </div>
       <iframe class="example-frame" src="example.html?c=menu_top" width="400" height="120" scrolling="no" frameborder="0" loading="lazy" title="Menu top live example"></iframe>
@@ -899,7 +933,7 @@
     'View',
     ['Help', 'About', 'Docs'],
   ],
-  onChange: ({label, path}) => console.log(path),
+  onChange: (value) => console.log(value.path),
 });</textarea>
       </div>
       <iframe class="example-frame" src="example.html?c=menu_left" width="200" height="240" scrolling="no" frameborder="0" loading="lazy" title="Menu left live example"></iframe>
@@ -914,7 +948,7 @@
 
     <div class="sig">new PopupMenu(opts)</div>
 
-    <div class="note"><strong>Inherits all <a href="#menu">Menu</a> options.</strong> <code>orientation</code> is fixed to <code>'popup'</code>.</div>
+    <div class="note"><strong>Inherits all <a href="#menu">Menu</a> options, properties, events and methods.</strong> <code>orientation</code> is fixed to <code>'popup'</code>. Picking an item fires <code>press</code>, then <code>change</code> with <code>{ label, path }</code>; <code>release</code> fires on mouse up. Call <code>menu.destroy()</code> to remove a popup for good, or <code>menu.hide()</code> to put it away and <code>menu.show()</code> to bring it back.</div>
 
     <h3>Example</h3>
     <div class="example-row">
@@ -928,7 +962,7 @@
     'View',
     ['Help', 'About', 'Docs'],
   ],
-  onChange: ({label, path}) => console.log(path),
+  onChange: (value) => console.log(value.path),
 });</textarea>
       </div>
       <iframe class="example-frame" src="example.html?c=popupMenu" width="300" height="200" scrolling="no" frameborder="0" loading="lazy" title="PopupMenu live example"></iframe>
@@ -944,13 +978,14 @@
 }
 
 const menu = new PopupMenu({
-  x: -500, y: -500,
+  x: 0, y: 0,
+  visible: false,
   items: [
     'Add Shape',
     ['Color', 'Red', 'Green', 'Blue'],
     'Clear',
   ],
-  onChange: ({label}) => print(label),
+  onChange: (value) => print(value.label),
 });
 
 function draw() {
@@ -963,6 +998,7 @@ function mousePressed() {
   if (mouseButton === RIGHT) {
     menu.x = mouseX;
     menu.y = mouseY;
+    menu.show();
   }
 }</textarea>
       </div>

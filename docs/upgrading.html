@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-8RE9R8QLJW"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-8RE9R8QLJW');
+</script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ProControls — Upgrading to 0.9</title>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined&display=block" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #ffffff;
+      --surface:   #f4f4f6;
+      --surface2:  #ebebee;
+      --border:    #e0e0e6;
+      --accent:    #0077cc;
+      --accent2:   #cc5500;
+      --text:      #1a1a22;
+      --muted:     #666680;
+      --code-bg:   #1a1a22;
+      --code-text: #d4d4d8;
+      --nav-bg:    #ffffffee;
+      --nav-h:     52px;
+      --max-w:     1100px;
+      --radius:    6px;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font: 15px/1.7 'Inter', 'Segoe UI', system-ui, sans-serif;
+    }
+
+    /* ── Nav ── */
+    nav {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: var(--nav-bg);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      height: var(--nav-h);
+      display: flex;
+      align-items: center;
+      padding: 0 32px;
+      gap: 4px;
+      overflow-x: clip;
+      overflow-y: visible;
+      white-space: nowrap;
+    }
+
+    nav a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 5px 10px;
+      border-radius: var(--radius);
+      border: 1px solid transparent;
+      transition: color .15s, border-color .15s, background .15s;
+      flex-shrink: 0;
+    }
+
+    nav a:hover {
+      color: var(--accent);
+      border-color: #0077cc44;
+      background: #0077cc0a;
+    }
+
+    nav .demo-link {
+      color: var(--accent2);
+      border-color: transparent;
+      margin-left: 6px;
+    }
+    nav .demo-link:hover {
+      color: var(--accent2);
+      border-color: #cc550044;
+      background: #cc55000a;
+    }
+
+    nav .sep { color: var(--border); margin: 0 2px; user-select: none; }
+
+    /* ── Nav submenu ── */
+    .nav-group { position: relative; display: flex; align-items: center; }
+    .nav-submenu {
+      display: none;
+      position: absolute;
+      top: 100%;
+      left: 0;
+      background: var(--nav-bg);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 4px;
+      padding-top: 10px;
+      min-width: 130px;
+      z-index: 200;
+      white-space: nowrap;
+      box-shadow: 0 4px 14px rgba(0,0,0,.1);
+      flex-direction: column;
+      gap: 2px;
+    }
+    .nav-group:hover .nav-submenu { display: flex; }
+    .nav-submenu a {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 10px;
+      border-radius: calc(var(--radius) - 1px);
+      border: 1px solid transparent;
+      transition: color .15s, border-color .15s, background .15s;
+    }
+    .nav-submenu a:hover {
+      color: var(--accent);
+      border-color: #0077cc44;
+      background: #0077cc0a;
+    }
+
+    /* ── Hero ── */
+    .hero {
+      background: linear-gradient(135deg, #0f1923 0%, #1a2840 50%, #0f2030 100%);
+      padding: 80px 32px 72px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+    }
+
+    .hero::after {
+      content: '';
+      position: absolute;
+      top: -60px; left: 40%;
+      width: 500px; height: 400px;
+      background: radial-gradient(ellipse, #0077cc28 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .hero-inner {
+      max-width: var(--max-w);
+      margin: 0 auto;
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      gap: 48px;
+    }
+
+    .hero-left { flex: 1 1 0; min-width: 0; }
+
+    .hero-eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      color: #0099ee;
+      margin-bottom: 16px;
+    }
+
+    .hero h1 {
+      font-size: clamp(36px, 5vw, 56px);
+      font-weight: 800;
+      color: #ffffff;
+      line-height: 1.1;
+      margin-bottom: 20px;
+      letter-spacing: -.02em;
+    }
+
+    .hero h1 .accent { color: #00aaff; }
+    .hero h1 .dim    { color: #6699bb; font-weight: 400; }
+
+    .hero-desc {
+      font-size: 17px;
+      line-height: 1.6;
+      color: #8aaccc;
+      margin-bottom: 32px;
+    }
+
+    /* ── Page layout ── */
+    .page { max-width: var(--max-w); margin: 0 auto; padding: 56px 32px 100px; }
+
+    /* ── Sections ── */
+    section { margin-bottom: 72px; scroll-margin-top: calc(var(--nav-h) + 20px); }
+    h2[id] { scroll-margin-top: calc(var(--nav-h) + 20px); }
+    section h2 + h2 { margin-top: 40px; }
+
+    section h2 {
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    section h2 .tag {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: #0077cc12;
+      border: 1px solid #0077cc33;
+      padding: 2px 8px;
+      border-radius: 20px;
+    }
+
+    section h2 .tag.ext {
+      color: var(--accent2);
+      background: #cc550012;
+      border-color: #cc550033;
+    }
+
+    .desc { color: var(--muted); margin-bottom: 20px; line-height: 1.65; }
+
+    section h3 {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: #9999b0;
+      margin: 32px 0 10px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    /* ── Option tables ── */
+    .opts {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .opts thead th {
+      text-align: left;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .07em;
+      text-transform: uppercase;
+      color: var(--muted);
+      padding: 8px 14px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .opts tbody tr:nth-child(even) td { background: #f9f9fc; }
+    .opts tbody tr:hover td { background: #f0f0f8; }
+
+    .opts td {
+      padding: 8px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      line-height: 1.5;
+    }
+    .opts tbody tr:last-child td { border-bottom: none; }
+
+    .opts td:first-child  { font-family: monospace; color: var(--accent); white-space: nowrap; font-size: 13px; }
+    .opts td:nth-child(2) { font-family: monospace; color: #8888aa; white-space: nowrap; font-size: 13px; }
+
+    /* ── Code blocks ── */
+    pre {
+      background: var(--code-bg);
+      color: var(--code-text);
+      padding: 14px 16px;
+      border-radius: var(--radius);
+      overflow-x: auto;
+      font-size: 13px;
+      font-family: 'Fira Code', 'Cascadia Code', monospace;
+      line-height: 1.5;
+      margin: 16px 0;
+    }
+
+    code {
+      font-family: 'Fira Code', 'Cascadia Code', monospace;
+      font-size: 13px;
+      background: #f0f0f4;
+      padding: 2px 6px;
+      border-radius: 3px;
+      color: var(--text);
+    }
+
+    pre code {
+      background: none;
+      padding: 0;
+      color: inherit;
+    }
+
+    .str { color: #7ec699; }
+    .cmt { color: #6699aa; }
+    .kw  { color: #ff7799; }
+    .fn  { color: #66bbff; }
+    .num { color: #ffbb66; }
+
+    /* ── Swatches ── */
+    .swatches {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 20px;
+      margin: 24px 0;
+    }
+
+    .swatch {
+      text-align: center;
+    }
+
+    .bg-chip {
+      width: 100%;
+      height: 80px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      margin-bottom: 8px;
+    }
+
+    .swatch .name {
+      font-weight: 600;
+      font-size: 14px;
+      margin-bottom: 4px;
+    }
+
+    .swatch .label {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.4;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      justify-content: center;
+    }
+
+    .accent-chip {
+      width: 12px;
+      height: 12px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    .themes-frames {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 16px;
+      margin: 32px 0;
+    }
+
+    .example-frame {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    /* ── Live examples ── */
+    .example-row {
+      display: flex;
+      gap: 16px;
+      align-items: flex-start;
+      margin: 10px 0 0;
+    }
+    .example-row .example-frame { flex-shrink: 0; display: block; }
+    .live-editor {
+      flex: 1 1 0;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .live-hint {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: #0077cc0d;
+      border: 1px solid #0077cc33;
+      border-bottom: none;
+      border-radius: var(--radius) var(--radius) 0 0;
+      padding: 4px 10px;
+      font-family: 'Fira Code', 'Cascadia Code', monospace;
+    }
+    .live-code {
+      background: var(--code-bg);
+      border: 1px solid #2a2a38;
+      border-radius: 0 0 var(--radius) var(--radius);
+      padding: 14px 16px;
+      font: 13px/1.5 'Fira Code', 'Cascadia Code', monospace;
+      color: var(--code-text);
+      resize: none;
+      width: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
+      white-space: pre;
+      field-sizing: content;
+      outline: none;
+    }
+    .live-code:focus { border-color: #0077cc88; }
+    @media (max-width: 768px) {
+      .example-row { flex-direction: column; }
+      .example-row .example-frame { align-self: center; }
+    }
+
+    /* ── Notes ── */
+    .note {
+      background: #f0f7ff;
+      border: 1px solid #b3d9ff;
+      border-left: 4px solid var(--accent);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      margin: 20px 0;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .note strong { color: var(--text); }
+
+    /* ── TOC ── */
+    .toc {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 48px;
+    }
+    .toc a {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--accent);
+      text-decoration: none;
+      padding: 5px 13px;
+      border-radius: 20px;
+      border: 1px solid #0077cc33;
+      background: #0077cc08;
+      transition: background .15s, border-color .15s;
+    }
+    .toc a:hover { background: #0077cc18; border-color: #0077cc66; }
+
+    /* ── HR ── */
+    hr {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 48px 0;
+    }
+
+    /* ── Footer ── */
+    footer {
+      text-align: center;
+      padding: 40px 32px 60px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.8;
+      border-top: 1px solid var(--border);
+      margin-top: 100px;
+    }
+
+    footer span { display: block; }
+    footer a { color: var(--accent); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+
+    .footer-promo {
+      margin-top: 12px;
+      color: #999;
+    }
+
+    /* ── Mobile ── */
+    @media (max-width: 768px) {
+      nav { padding: 0 16px; }
+      .hero-inner { flex-direction: column; gap: 32px; }
+      .hero-callout { flex: 1 1 100%; }
+      .page { padding: 32px 16px 60px; }
+      .swatches { grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 12px; }
+      .themes-frames { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .nav-hamburger {
+      display: none;
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: var(--muted);
+      padding: 5px;
+      font-size: 20px;
+    }
+
+    @media (max-width: 600px) {
+      nav { overflow-x: auto; }
+      .nav-hamburger { display: block; }
+      .nav-submenu { display: none !important; }
+      nav.mobile-menu-open .nav-group { position: static; }
+      nav.mobile-menu-open .nav-submenu { display: flex !important; position: static; background: var(--surface); border: none; box-shadow: none; }
+    }
+  </style>
+
+  <style>
+    .ba { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 12px 0 24px; }
+    .ba pre { margin: 0; height: calc(100% - 26px); }
+    .ba-label { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; margin-bottom: 6px; }
+    .ba-old { color: #aa5533; }
+    .ba-new { color: #228844; }
+    .tag-break { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #fff; background: #cc3333; border-radius: 4px; padding: 1px 8px; margin-left: 10px; vertical-align: middle; }
+    .tag-behave { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #fff; background: #cc7700; border-radius: 4px; padding: 1px 8px; margin-left: 10px; vertical-align: middle; }
+    .opts.up td:nth-child(2), .opts.up td:nth-child(3) { white-space: normal; font-family: inherit; color: var(--text); font-size: 14px; }
+    .opts.up td:first-child { white-space: normal; }
+    .page h3 { margin: 28px 0 8px; }
+    .page ul.plain { margin: 0 0 20px 22px; color: var(--muted); }
+    @media (max-width: 760px) { .ba { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+
+<nav>
+  <a href="../index.html" title="Home" style="padding:5px 8px;font-size:18px;line-height:1;display:flex;align-items:center;"><span class="material-symbols-outlined" style="font-size:20px;">home</span></a>
+  <button class="nav-hamburger" onclick="document.querySelector('nav').classList.toggle('mobile-menu-open')" title="Menu"><span class="material-symbols-outlined">menu</span></button>
+  <span class="sep">·</span>
+  <a href="gettingStarted.html">Getting Started</a>
+  <span class="sep">·</span>
+  <div class="nav-group">
+    <a href="slidersHelp.html">Sliders &amp; Dials</a>
+    <div class="nav-submenu">
+      <a href="slidersHelp.html#slider">AnalogSlider</a>
+      <a href="slidersHelp.html#multislider">MultiSlider</a>
+      <a href="slidersHelp.html#rangeslider">RangeSlider</a>
+      <a href="slidersHelp.html#dial">Dial</a>
+      <a href="slidersHelp.html#multidial">MultiDial</a>
+      <div style="height:2px;margin:5px 8px;background:linear-gradient(to bottom,rgba(0,0,0,0.13) 0,rgba(0,0,0,0.13) 50%,rgba(255,255,255,0.7) 50%,rgba(255,255,255,0.7) 100%);border-radius:1px;"></div>
+      <a href="slidersTutorial.html">Sliders &amp; Dials Tutorial</a>
+    </div>
+  </div>
+  <span class="sep">·</span>
+  <div class="nav-group">
+    <a href="buttonsHelp.html">Buttons &amp; Pads</a>
+    <div class="nav-submenu">
+      <a href="buttonsHelp.html#iconButton">IconButton</a>
+      <a href="buttonsHelp.html#xypad">XYPad</a>
+      <a href="buttonsHelp.html#gridpad">GridPad</a>
+      <a href="buttonsHelp.html#piano">PianoPad</a>
+      <div style="height:2px;margin:5px 8px;background:linear-gradient(to bottom,rgba(0,0,0,0.13) 0,rgba(0,0,0,0.13) 50%,rgba(255,255,255,0.7) 50%,rgba(255,255,255,0.7) 100%);border-radius:1px;"></div>
+      <a href="buttonsTutorial.html">Buttons &amp; Pads Tutorial</a>
+    </div>
+  </div>
+  <span class="sep">·</span>
+  <div class="nav-group">
+    <a href="selectorsHelp.html">Selectors</a>
+    <div class="nav-submenu">
+      <a href="selectorsHelp.html#switch">Switch</a>
+      <a href="selectorsHelp.html#selector">Selector</a>
+      <a href="selectorsHelp.html#tagSelector">TagSelector</a>
+      <a href="selectorsHelp.html#sliderSelector">SliderSelector</a>
+      <div style="height:2px;margin:5px 8px;background:linear-gradient(to bottom,rgba(0,0,0,0.13) 0,rgba(0,0,0,0.13) 50%,rgba(255,255,255,0.7) 50%,rgba(255,255,255,0.7) 100%);border-radius:1px;"></div>
+      <a href="selectorsTutorial.html">Selectors Tutorial</a>
+    </div>
+  </div>
+  <span class="sep">·</span>
+  <div class="nav-group">
+    <a href="panelsHelp.html">Panel</a>
+    <div class="nav-submenu">
+      <a href="panelsHelp.html">Panel</a>
+      <a href="panelsHelp.html#modalPanel">ModalPanel</a>
+      <a href="panelsHelp.html#bevel">Bevel</a>
+      <a href="panelsHelp.html#messageDialog">MessageDialog</a>
+      <a href="panelsHelp.html#inputDialog">InputDialog</a>
+      <div style="height:2px;margin:5px 8px;background:linear-gradient(to bottom,rgba(0,0,0,0.13) 0,rgba(0,0,0,0.13) 50%,rgba(255,255,255,0.7) 50%,rgba(255,255,255,0.7) 100%);border-radius:1px;"></div>
+      <a href="panelsTutorial.html">Panels Tutorial</a>
+    </div>
+  </div>
+  <span class="sep">·</span>
+  <div class="nav-group">
+    <a href="menusHelp.html">Menus</a>
+    <div class="nav-submenu">
+      <a href="menusHelp.html#menu">Menu</a>
+      <a href="menusHelp.html#popupMenu">PopupMenu</a>
+      <div style="height:2px;margin:5px 8px;background:linear-gradient(to bottom,rgba(0,0,0,0.13) 0,rgba(0,0,0,0.13) 50%,rgba(255,255,255,0.7) 50%,rgba(255,255,255,0.7) 100%);border-radius:1px;"></div>
+      <a href="menusTutorial.html">Menus Tutorial</a>
+    </div>
+  </div>
+  <span class="sep">·</span>
+  <div class="nav-group">
+    <a href="displaysHelp.html">Displays</a>
+    <div class="nav-submenu">
+      <a href="displaysHelp.html#vumeter">VUMeter</a>
+      <a href="displaysHelp.html#vudial">VUDial</a>
+      <a href="displaysHelp.html#ledmeter">LEDMeter</a>
+      <a href="displaysHelp.html#adsr">ADSRDisplay</a>
+      <a href="displaysHelp.html#markup">Markup</a>
+      <a href="displaysHelp.html#consolePanel">ConsolePanel</a>
+      <a href="displaysHelp.html#timeGraphPanel">TimeGraphPanel</a>
+      <a href="displaysHelp.html#statusPanel">StatusPanel</a>
+      <a href="displaysHelp.html#listView">ListView</a>
+      <a href="displaysHelp.html#gridView">GridView</a>
+      <a href="displaysHelp.html#heatMapView">HeatMapView</a>
+      <div style="height:2px;margin:5px 8px;background:linear-gradient(to bottom,rgba(0,0,0,0.13) 0,rgba(0,0,0,0.13) 50%,rgba(255,255,255,0.7) 50%,rgba(255,255,255,0.7) 100%);border-radius:1px;"></div>
+      <a href="displaysTutorial.html">Displays Tutorial</a>
+    </div>
+  </div>
+  <span class="sep">·</span>
+  <div class="nav-group">
+    <a href="advancedHelp.html">Advanced Topics</a>
+    <div class="nav-submenu">
+      <a href="advancedHelp.html#data-binding">Data Binding</a>
+      <a href="advancedHelp.html#saving-data">Saving Data</a>
+      <a href="advancedHelp.html#themes">Themes &amp; Styles</a>
+      <a href="advancedHelp.html#events">Events</a>
+      <a href="advancedHelp.html#lfo">LFO</a>
+      <a href="upgrading.html">Upgrading to 0.9</a>
+    </div>
+  </div>
+  <span class="sep">·</span>
+  <a href="license.html">License</a>
+  <a href="demo.html" class="demo-link" target="_blank">↗ Live Demo</a>
+</nav>
+
+
+
+<div class="hero">
+  <div class="hero-inner">
+    <div class="hero-left">
+      <div style="font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #0099ee; margin-bottom: 16px;">Release notes</div>
+      <h1>Upgrading <span class="dim">to 0.9</span></h1>
+      <p class="hero-desc">
+        ProControls 0.9 gives ProControls, the GameObjects library and the power5.cc editor one API style.
+        Most sketches keep working. This page lists what changed, what may break, and how to update your code.
+      </p>
+    </div>
+  </div>
+</div>
+
+<div class="page">
+  <div class="toc">
+    <a href="#summary">Summary</a>
+    <a href="#checklist">Checklist</a>
+    <a href="#destroy">remove() and destroy()</a>
+    <a href="#events">Events: on()</a>
+    <a href="#range">RangeSlider</a>
+    <a href="#meanings">Event meanings</a>
+    <a href="#arguments">Callback arguments</a>
+    <a href="#names">Default names</a>
+    <a href="#aliases">Renamed globals</a>
+    <a href="#warnings">Warnings</a>
+  </div>
+
+  <section id="summary">
+    <h2>Summary</h2>
+    <p class="desc">Two changes are <strong>breaking</strong>: code that relied on the old behaviour can stop working without an error.
+    Four more <strong>change behaviour</strong>: your sketch still runs, but a callback may get a different value, or an
+    old name may log a warning. Everything else in 0.9 is new and does not affect existing code.</p>
+<table class="opts up">
+<thead><tr><th>Change</th><th>What changed</th><th>What to do</th></tr></thead>
+<tbody>
+<tr><td><a href="#destroy">8</a> <span class="tag-break">Breaking</span></td><td><code>panel.remove(child)</code> now takes the child out of the panel and keeps it. Before, it removed the whole panel. New <code>destroy()</code> on every control.</td><td>Use <code>ctrl.destroy()</code> to get rid of a control for good. Use <code>panel.remove(child)</code> only to take a child out.</td></tr>
+<tr><td><a href="#events">10</a> <span class="tag-break">Breaking</span></td><td>One event mechanism: <code>on(event, fn)</code>, <code>off()</code>, <code>once()</code>, with several handlers per event. Assigning <code>ctrl.onChange = fn</code> is retired.</td><td>Write <code>ctrl.on('change', fn)</code>. The options <code>{ onChange: fn }</code> still work.</td></tr>
+<tr><td><a href="#range">5</a> <span class="tag-behave">Behaviour</span></td><td>RangeSlider values are <code>{ low, high }</code> everywhere. Callbacks used to get <code>{ lo, hi }</code>.</td><td>Rename <code>lo</code> to <code>low</code> and <code>hi</code> to <code>high</code>.</td></tr>
+<tr><td><a href="#meanings">9</a> <span class="tag-behave">Behaviour</span></td><td><code>change</code> fires while the value moves and <code>release</code> when the person lets go, on every control. Buttons and pads fire <code>press</code>.</td><td>Check buttons, IconButton and PianoPad callbacks.</td></tr>
+<tr><td><a href="#arguments">11</a> <span class="tag-behave">Behaviour</span></td><td>Every value event passes <code>(value, control)</code>. Panels pass the changed child, not every value. Several controls report a simpler value.</td><td>Use <code>panel.values</code> for all values. See the table for each control.</td></tr>
+<tr><td><a href="#names">14</a> <span class="tag-behave">Behaviour</span></td><td>Default names are lowerCamel: the label "My Freq" gives <code>myFreq</code>.</td><td>Read <code>values.myFreq</code>, not <code>values.MyFreq</code>. Old-style lookups still work, with a warning.</td></tr>
+</tbody>
+</table>
+  </section>
+
+  <hr>
+  <section id="checklist">
+    <h2>Upgrade checklist</h2>
+    <p class="desc">Change the script tag to 0.9.0, open your sketch with the browser console showing, and search your code for these:</p>
+<table class="opts up">
+<thead><tr><th>Search for</th><th>Change it to</th></tr></thead>
+<tbody>
+<tr><td><code>panel.remove(</code></td><td><code>panel.destroy()</code> if you meant to remove the panel; leave it if you meant to take one child out.</td></tr>
+<tr><td><code>.onChange =</code>, <code>.onRelease =</code>, <code>.onClick =</code> …</td><td><code>.on('change', fn)</code>, <code>.on('release', fn)</code>, <code>.on('click', fn)</code> …</td></tr>
+<tr><td><code>.lo</code>, <code>.hi</code> on a RangeSlider value</td><td><code>.low</code>, <code>.high</code></td></tr>
+<tr><td><code>v.label</code>, <code>v.index</code> in a Switch or Selector callback</td><td><code>v</code> is the label; <code>control.state</code> is the index.</td></tr>
+<tr><td><code>buttonState</code> in an IconButton callback</td><td>The callback gets the toggle state: <code>(on, button) =&gt; …</code></td></tr>
+<tr><td>A Panel or MultiSlider <code>onChange</code> that reads every value</td><td><code>(value, control) =&gt; control.panel.values</code></td></tr>
+<tr><td>Names with capitals, such as <code>slider('MyFreq')</code></td><td><code>slider('myFreq')</code></td></tr>
+<tr><td><code>proControlBackground()</code>, <code>ControlStyle =</code>, <code>proControlReset()</code></td><td><code>ProControls.background()</code>, <code>ProControls.style =</code>, <code>ProControls.reset()</code> (the old ones still work)</td></tr>
+</tbody>
+</table>
+    <div class="note"><strong>Tip:</strong> ProControls 0.9 warns once in the console when it sees an old form,
+    such as an old-style name, <code>ctrl.onChange = fn</code>, <code>{ lo, hi }</code> or an event name it doesn't know.
+    Work through the warnings and your sketch is upgraded.</div>
+  </section>
+
+  <hr>
+  <section id="destroy">
+    <h2>remove() and destroy() <span class="tag-break">Breaking</span></h2>
+    <p class="desc">Every control now has <code>destroy()</code>. It takes the control off the screen for good: it stops drawing,
+    stops responding, fires no more events and leaves its panel. <code>ctrl.remove()</code> with no argument still works
+    and does the same thing.</p>
+    <p class="desc">What changed is <code>panel.remove(child)</code>. In 0.8, Panel's <code>remove()</code> ignored its argument
+    and removed the whole panel. Now it takes just that child out of the panel without destroying it, so you can add it
+    again later, to this panel or another one.</p>
+    <div class="ba">
+      <div><div class="ba-label ba-old">Before (0.8)</div><pre><code><span class="cmt">// Meant: get rid of the panel</span>
+panel.<span class="fn">remove</span>(slider);  <span class="cmt">// removed the panel</span>
+
+<span class="cmt">// Meant: take one control out</span>
+<span class="cmt">// (no way to do this)</span></code></pre></div>
+      <div><div class="ba-label ba-new">After (0.9)</div><pre><code><span class="cmt">// Get rid of the panel</span>
+panel.<span class="fn">destroy</span>();       <span class="cmt">// or panel.remove()</span>
+
+<span class="cmt">// Take one control out, and put it back later</span>
+panel.<span class="fn">remove</span>(slider);
+other.<span class="fn">add</span>(slider);</code></pre></div>
+    </div>
+    <p class="desc">Destroying a panel destroys the controls in it. Destroying a MultiSlider or MultiDial destroys its sliders or dials.
+    A ConsolePanel puts <code>console.log</code> back when it is destroyed. To hide a control for a while instead,
+    use <code>hide()</code> and <code>show()</code>.</p>
+  </section>
+
+  <hr>
+  <section id="events">
+    <h2>One event mechanism: on(), off(), once() <span class="tag-break">Breaking</span></h2>
+    <p class="desc">Every control and panel now has <code>on(event, fn)</code>, <code>off(event, [fn])</code> and
+    <code>once(event, fn)</code>. Each event can have several handlers. Event names have no "on" prefix:
+    <code>change</code>, <code>release</code>, <code>press</code>, <code>click</code>, <code>select</code>,
+    <code>hover</code>, <code>changeX</code> and <code>changeY</code>, and for dialogs <code>button</code> and <code>submit</code>.</p>
+    <div class="ba">
+      <div><div class="ba-label ba-old">Before (0.8)</div><pre><code><span class="kw">const</span> vol = <span class="kw">new</span> <span class="fn">AnalogSlider</span>({ label: <span class="str">'Vol'</span> });
+vol.onChange = v =&gt; <span class="fn">setVolume</span>(v);
+
+<span class="cmt">// A second listener replaced the first</span>
+vol.onChange = v =&gt; <span class="fn">redraw</span>();</code></pre></div>
+      <div><div class="ba-label ba-new">After (0.9)</div><pre><code><span class="kw">const</span> vol = <span class="kw">new</span> <span class="fn">AnalogSlider</span>({ label: <span class="str">'Vol'</span> });
+vol.<span class="fn">on</span>(<span class="str">'change'</span>, v =&gt; <span class="fn">setVolume</span>(v));
+
+<span class="cmt">// Several listeners, each one kept</span>
+vol.<span class="fn">on</span>(<span class="str">'change'</span>, v =&gt; <span class="fn">redraw</span>());</code></pre></div>
+    </div>
+    <p class="desc">The options are still the shortest way to add one handler, and they now call <code>on()</code> for you:</p>
+    <pre><code><span class="kw">new</span> <span class="fn">Dial</span>({
+  label: <span class="str">'Cutoff'</span>,
+  onChange:  (value, dial) =&gt; filter.<span class="fn">freq</span>(value),
+  onRelease: (value, dial) =&gt; console.<span class="fn">log</span>(<span class="str">'set to'</span>, value),
+});</code></pre>
+    <h3>What still works, and what breaks</h3>
+    <ul class="plain">
+      <li><code>ctrl.onChange = fn</code> still works, but warns once. It replaces only the handler set the same way earlier; handlers added with <code>on()</code> or the options stay.</li>
+      <li>Reading <code>ctrl.onChange</code> no longer gives you every handler, and calling it yourself does not fire the event. Use <code>on()</code> to add a handler.</li>
+      <li>ProControls no longer wraps your <code>onChange</code> when you add a control to a panel. If you relied on that to hear children, listen on the panel: <code>panel.on('change', fn)</code>.</li>
+      <li>An event name the control doesn't have warns once, with a suggestion: <em>ProControls: AnalogSlider has no event 'chnage'. Did you mean 'change'?</em></li>
+    </ul>
+    <p class="desc">Each class lists its events in <code>static events</code>, for example <code>AnalogSlider.events</code>. See
+    <a href="advancedHelp.html#events">Events</a> for the full guide.</p>
+  </section>
+
+  <hr>
+  <section id="range">
+    <h2>RangeSlider value is { low, high } <span class="tag-behave">Behaviour</span></h2>
+    <p class="desc">A RangeSlider's value now has one shape everywhere: <code>{ low, high }</code>. Callbacks used to get
+    <code>{ lo, hi }</code>. Reading <code>value.lo</code> or <code>value.hi</code>, or setting
+    <code>{ lo, hi }</code>, still works for now, with a one-time warning.</p>
+    <div class="ba">
+      <div><div class="ba-label ba-old">Before (0.8)</div><pre><code><span class="kw">new</span> <span class="fn">RangeSlider</span>({
+  onChange: r =&gt; <span class="fn">band</span>(r.lo, r.hi),
+});</code></pre></div>
+      <div><div class="ba-label ba-new">After (0.9)</div><pre><code><span class="kw">new</span> <span class="fn">RangeSlider</span>({
+  onChange: r =&gt; <span class="fn">band</span>(r.low, r.high),
+});
+range.value = { low: <span class="num">200</span>, high: <span class="num">800</span> };</code></pre></div>
+    </div>
+  </section>
+
+  <hr>
+  <section id="meanings">
+    <h2>What change, release and press mean <span class="tag-behave">Behaviour</span></h2>
+    <p class="desc">The same rule now applies to every control: <code>change</code> fires while the value moves, and
+    <code>release</code> fires once when the person lets go. Buttons and pads, which don't move, fire <code>press</code>
+    when pressed, plus <code>change</code> if pressing gives them a new value. A disabled control fires nothing.</p>
+<table class="opts up">
+<thead><tr><th>Control</th><th>In 0.8</th><th>In 0.9</th></tr></thead>
+<tbody>
+<tr><td>IconButton</td><td>change on mouse down and again on mouse up; release and click on mouse up</td><td><code>press</code> on mouse down (a toggle flips first, then <code>change</code> with true or false); <code>release</code> on mouse up; <code>click</code> when let go over the button</td></tr>
+<tr><td>Switch</td><td>change</td><td><code>press</code>, then <code>change</code> with the new state, then <code>release</code> on mouse up</td></tr>
+<tr><td>GridPad</td><td>change with a cell description, including on mouse up</td><td><code>press</code>; <code>change</code> when cell values change; <code>release</code> on mouse up. In <code>'button'</code> mode only press and release.</td></tr>
+<tr><td>TagSelector</td><td>change</td><td><code>press</code>, <code>change</code>, then <code>release</code> on mouse up</td></tr>
+<tr><td>PianoPad</td><td>change on hover, press and release</td><td>hovering fires <code>hover</code>; a key going down fires <code>press</code> and <code>change</code> (state 'on'); letting go fires <code>change</code> (state 'off') and <code>release</code></td></tr>
+<tr><td>Menu, PopupMenu</td><td>change on choosing; release on every mouse up</td><td><code>press</code> and <code>change</code> on choosing; <code>release</code> only after a press on the menu</td></tr>
+<tr><td>ListView, GridView, HeatMapView</td><td>select on a click; release on every mouse up</td><td><code>press</code>, <code>change</code> (when the selection changes), <code>select</code> (every click), then <code>release</code> after a press on the view</td></tr>
+<tr><td>InputDialog</td><td>release on every mouse up</td><td><code>change</code> while typing; <code>release</code> only after a press on the dialog</td></tr>
+</tbody>
+</table>
+  </section>
+
+  <hr>
+  <section id="arguments">
+    <h2>Callback arguments: (value, control) <span class="tag-behave">Behaviour</span></h2>
+    <p class="desc">Every value event now passes the same two things: the value of the control that changed, and that control.
+    Every control also has <code>panel</code>, the panel it is in (or null), so <code>control.panel.values</code>
+    reads everything around it.</p>
+    <h3>Panels report the child that changed</h3>
+    <p class="desc">A panel's <code>change</code> handler used to get a snapshot of every value. It now gets the changed child's
+    value and the child. Read <code>panel.values</code> when you need everything.</p>
+    <div class="ba">
+      <div><div class="ba-label ba-old">Before (0.8)</div><pre><code>panel.onChange = values =&gt; {
+  synth.<span class="fn">set</span>(values);
+};</code></pre></div>
+      <div><div class="ba-label ba-new">After (0.9)</div><pre><code>panel.<span class="fn">on</span>(<span class="str">'change'</span>, (value, control) =&gt; {
+  synth.<span class="fn">set</span>(control.panel.values);
+  <span class="cmt">// or just the one that moved:</span>
+  synth.<span class="fn">set</span>({ [control.name]: value });
+});</code></pre></div>
+    </div>
+    <p class="desc">MultiSlider and MultiDial work the same way: the handler gets the slider or dial that moved, and its
+    value. That child's <code>panel</code> is the MultiSlider, so <code>control.panel.values</code> gives all its values.</p>
+    <div class="ba">
+      <div><div class="ba-label ba-old">Before (0.8)</div><pre><code><span class="kw">new</span> <span class="fn">MultiSlider</span>({
+  sliders: { lo: <span class="num">0</span>, mid: <span class="num">0</span>, hi: <span class="num">0</span> },
+  onChange: values =&gt; <span class="fn">eq</span>(values.lo),
+});</code></pre></div>
+      <div><div class="ba-label ba-new">After (0.9)</div><pre><code><span class="kw">new</span> <span class="fn">MultiSlider</span>({
+  sliders: { lo: <span class="num">0</span>, mid: <span class="num">0</span>, hi: <span class="num">0</span> },
+  onChange: (value, slider) =&gt;
+    <span class="fn">eq</span>(slider.panel.values.lo),
+});</code></pre></div>
+    </div>
+    <h3>Values that changed shape</h3>
+<table class="opts up">
+<thead><tr><th>Control</th><th>Callback value in 0.8</th><th>Callback value in 0.9</th></tr></thead>
+<tbody>
+<tr><td>Switch</td><td><code>{ index, label }</code></td><td>the label, such as <code>'on'</code>; the index is <code>sw.state</code></td></tr>
+<tr><td>Selector, SliderSelector</td><td><code>{ index, label }</code></td><td>the selected option; the index is <code>sel.state</code></td></tr>
+<tr><td>IconButton</td><td><code>{ buttonState, label }</code></td><td><code>true</code> or <code>false</code> (the toggle state); the button itself is the second argument</td></tr>
+<tr><td>GridPad</td><td><code>{ r, c, value, values, state }</code></td><td>the grid of values; the cell last touched is <code>pad.lastCell</code>, <code>{ r, c, value, state }</code></td></tr>
+<tr><td>TagSelector</td><td><code>{ selected, added, removed }</code></td><td>the array of selected tags; <code>tags.lastChange</code> is <code>{ added, removed }</code></td></tr>
+<tr><td>RangeSlider</td><td><code>{ lo, hi }</code></td><td><code>{ low, high }</code></td></tr>
+<tr><td>Panel</td><td>every value, <code>{ name: value }</code></td><td>the changed child's value; the child is the second argument</td></tr>
+<tr><td>MultiSlider, MultiDial</td><td>every value, <code>{ name: value }</code></td><td>the changed slider's or dial's value; that slider or dial is the second argument</td></tr>
+<tr><td>InputDialog <code>onButton</code></td><td><code>(index, label, text, dialog)</code></td><td><code>(index, label, dialog)</code>; the text is <code>dialog.value</code></td></tr>
+</tbody>
+</table>
+    <p class="desc">Unchanged: XYPad <code>{ x, y }</code>, Menu <code>{ label, path }</code>, ListView and GridView
+    <code>{ item, index }</code>, HeatMapView <code>{ path, value, items }</code>, MessageDialog
+    <code>(index, label, dialog)</code>, InputDialog <code>onSubmit(text, dialog)</code>, and
+    <code>await modal.show()</code>.</p>
+    <div class="ba">
+      <div><div class="ba-label ba-old">Before (0.8)</div><pre><code><span class="kw">new</span> <span class="fn">Switch</span>({
+  states: [<span class="str">'off'</span>, <span class="str">'on'</span>],
+  onChange: s =&gt; <span class="fn">power</span>(s.label === <span class="str">'on'</span>),
+});
+<span class="kw">new</span> <span class="fn">IconButton</span>({
+  icon: <span class="str">'play_arrow'</span>, toggle: <span class="kw">true</span>,
+  onClick: d =&gt; <span class="fn">play</span>(d.buttonState),
+});</code></pre></div>
+      <div><div class="ba-label ba-new">After (0.9)</div><pre><code><span class="kw">new</span> <span class="fn">Switch</span>({
+  states: [<span class="str">'off'</span>, <span class="str">'on'</span>],
+  onChange: s =&gt; <span class="fn">power</span>(s === <span class="str">'on'</span>),
+});
+<span class="kw">new</span> <span class="fn">IconButton</span>({
+  icon: <span class="str">'play_arrow'</span>, toggle: <span class="kw">true</span>,
+  onChange: on =&gt; <span class="fn">play</span>(on),
+});</code></pre></div>
+    </div>
+  </section>
+
+  <hr>
+  <section id="names">
+    <h2>Default names are lowerCamel <span class="tag-behave">Behaviour</span></h2>
+    <p class="desc">A control's <code>name</code> is the key in <code>values</code> and the member name on its panel.
+    When you don't give a name, ProControls makes one from the label in lowerCamel: "My Freq" gives
+    <code>myFreq</code> and "Cut-off (Hz)" gives <code>cutOffHz</code>. A control with no label gets
+    <code>analogSlider1</code>, <code>dial2</code> and so on. A name you give yourself is kept as it is.</p>
+    <div class="ba">
+      <div><div class="ba-label ba-old">Before (0.8)</div><pre><code><span class="kw">const</span> p = <span class="kw">new</span> <span class="fn">Panel</span>({});
+p.<span class="fn">add</span>(<span class="kw">new</span> <span class="fn">AnalogSlider</span>({ label: <span class="str">'My Freq'</span> }));
+p.values.MyFreq;            <span class="cmt">// 0.5</span>
+eq.<span class="fn">slider</span>(<span class="str">'Low Band'</span>);</code></pre></div>
+      <div><div class="ba-label ba-new">After (0.9)</div><pre><code><span class="kw">const</span> p = <span class="kw">new</span> <span class="fn">Panel</span>({});
+p.<span class="fn">add</span>(<span class="kw">new</span> <span class="fn">AnalogSlider</span>({ label: <span class="str">'My Freq'</span> }));
+p.values.myFreq;            <span class="cmt">// 0.5</span>
+p.myFreq.value;             <span class="cmt">// same control</span>
+eq.<span class="fn">slider</span>(<span class="str">'lowBand'</span>);</code></pre></div>
+    </div>
+    <p class="desc">During the changeover, lookups by the old style (<code>slider('MyFreq')</code>, <code>panel.MyFreq</code>,
+    <code>panel.values = { MyFreq: 1 }</code>) still find the control and warn once. Reading
+    <code>panel.values</code> always gives the new names, so code that reads <code>values.MyFreq</code> gets
+    <code>undefined</code>. If you need a fixed name, set <code>name</code> yourself.</p>
+  </section>
+
+  <hr>
+  <section id="aliases">
+    <h2>Renamed globals (still work)</h2>
+    <p class="desc">The library-wide helpers now live on the <code>ProControls</code> object. The old globals keep working as aliases, with no warning.</p>
+<table class="opts up">
+<thead><tr><th>0.8</th><th>0.9</th></tr></thead>
+<tbody>
+<tr><td><code>ControlStyle = 'black'</code></td><td><code>ProControls.style = 'black'</code></td></tr>
+<tr><td><code>proControlBackground()</code></td><td><code>ProControls.background()</code> (optional; plain <code>background()</code> works too)</td></tr>
+<tr><td><code>proControlReset()</code></td><td><code>ProControls.reset()</code></td></tr>
+<tr><td><code>ctrl.remove()</code></td><td><code>ctrl.destroy()</code></td></tr>
+<tr><td><code>{ onChange: fn }</code></td><td>still fine; same as <code>ctrl.on('change', fn)</code></td></tr>
+<tr><td><code>decimals: 1</code></td><td>still fine; sliders also take <code>step: 0.1</code></td></tr>
+</tbody>
+</table>
+    <p class="desc">New in 0.9, with nothing to upgrade: members by name and by index on panels, writable
+    <code>panel.values</code> and <code>panel.set()</code>, <code>visible</code> / <code>show()</code> /
+    <code>hide()</code>, <code>disabled</code> on every control and panel, <code>ProControls.draw()</code>,
+    <code>loadPanel()</code>, and registration through p5.js 2.x's add-on API. See <a href="advancedHelp.html">Advanced Topics</a> and
+    <a href="panelsHelp.html">Panel</a>.</p>
+  </section>
+
+  <hr>
+  <section id="warnings">
+    <h2>Warnings you may see</h2>
+    <p class="desc">Each warning starts with "ProControls:", says what went wrong and what to do, and appears once.</p>
+<table class="opts up">
+<thead><tr><th>Warning (start)</th><th>What to do</th></tr></thead>
+<tbody>
+<tr><td>setting control.onChange = fn is being retired</td><td>Use <code>control.on('change', fn)</code>.</td></tr>
+<tr><td>'MyFreq' is the old style of name</td><td>Use the lowerCamel name it suggests.</td></tr>
+<tr><td>RangeSlider values are now { low, high }</td><td>Rename <code>lo</code> / <code>hi</code> to <code>low</code> / <code>high</code>.</td></tr>
+<tr><td>AnalogSlider has no event '…'</td><td>Use the event it suggests. Event names have no "on" prefix.</td></tr>
+<tr><td>a control named '…' can't be reached as panel.…</td><td>The name clashes with a panel member such as <code>values</code> or <code>add</code>. Give the control another name.</td></tr>
+<tr><td>panel[n] is past the end of this panel</td><td>Use <code>panel.add(control)</code> to add at the end.</td></tr>
+<tr><td>this Panel has no control named '…'</td><td>Check the names in <code>panel.values</code>.</td></tr>
+</tbody>
+</table>
+  </section>
+</div>
+
+<footer id="site-footer"></footer>
+<script>
+fetch('../footer.json').then(r=>r.json()).then(f=>{
+  const sep=' · ';
+  const links=f.links.map(l=>`<a href="${l.url}" target="_blank">${l.label}</a>`).join(sep);
+  document.getElementById('site-footer').innerHTML=
+    `<span>© ${new Date().getFullYear()} David Stein</span><span class="footer-promo">${f.credit}: ${links}</span>`;
+});
+</script>
+
+</body>
+</html>

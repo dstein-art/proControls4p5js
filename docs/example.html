@@ -192,13 +192,13 @@ function runCode(code) {
 function _runSetupOnly(code) {
   window.setup = function () {
     createCanvas(W, H);
-    ControlStyle = STYLE;
+    ProControls.style = STYLE;
     try { (new Function(code))(); }
     catch (e) { console.warn('[example]', e.message); }
   };
 
   window.draw = function () {
-    proControlBackground();
+    ProControls.background();
     // Drive animated display meters before they auto-draw this frame
     _lvl = lerp(_lvl, 0.5 + 0.4 * sin(frameCount * 0.035), 0.1);
     _lvl += random(-0.025, 0.025);
@@ -231,7 +231,7 @@ function _runFullSketch(code) {
   const userDraw  = (typeof window.draw  === 'function') ? window.draw  : null;
 
   window.setup = function () {
-    ControlStyle = STYLE;
+    ProControls.style = STYLE;
     if (userSetup) {
       try { userSetup(); }
       catch (e) { console.warn('[example]', e.message); }
@@ -246,7 +246,7 @@ function _runFullSketch(code) {
     push();
     try {
       if (userDraw) userDraw();
-      else proControlBackground();
+      else ProControls.background();
     }
     catch (e) { console.warn('[example draw]', e.message); }
     pop();
@@ -294,7 +294,7 @@ const pwr = new Switch({
   states: ['OFF', 'ON'],
   label: ${label || "'POWER'"},
   state: 1,
-  onChange: (i, s) => console.log(s),
+  onChange: v => console.log(v),
 });`,
 
   switchn: `\
@@ -304,7 +304,7 @@ const sel = new Switch({
   states: ['BLACK', 'STEEL', 'WHITE', 'BRUSH'],
   state: 0,
   label: ${label || "'STYLE'"},
-  onChange: (i, s) => console.log(s),
+  onChange: v => console.log(v),
 });`,
 
   vumeter: `\
@@ -336,7 +336,7 @@ const pad = new XYPad({
   valueX: 0, valueY: 0,
   label: ${label || "'XY'"},
   crosshairColor: '#ff6600',
-  onChange: (vx, vy) => console.log(vx, vy),
+  onChange: ({x, y}) => console.log(x, y),
 });`,
 
   xypad_spring: `\
@@ -350,7 +350,7 @@ const pad = new XYPad({
   crosshairColor: '#ff6600',
   springBack: true,
   springDuration: 0.6,
-  onChange: (vx, vy) => console.log(vx, vy),
+  onChange: ({x, y}) => console.log(x, y),
 });`,
 
   ledmeter: `\
@@ -369,7 +369,7 @@ const waveform = new Selector({
   options: ['SINE', 'SQUARE', 'SAW', 'TRI', 'NOISE'],
   state: 0,
   label: ${label || "'WAVE'"},
-  onChange: (i, lbl) => console.log(lbl),
+  onChange: v => console.log(v),
 });`,
 
   selector_arrow: `\
@@ -380,7 +380,7 @@ const waveform = new Selector({
   options: ['SINE', 'SQUARE', 'SAW', 'TRI', 'NOISE'],
   state: 0,
   label: ${label || "'WAVE'"},
-  onChange: (i, lbl) => console.log(lbl),
+  onChange: v => console.log(v),
 });`,
 
   multislider: `\
@@ -396,7 +396,7 @@ const eq = new MultiSlider({
     '2kHz':  0,
     '8kHz':  0,
   },
-  onChange: v => console.log(v),
+  onChange: (v, s) => console.log(s.name, v, s.panel.values),
 });`,
 
   multislider_h: `\
@@ -413,7 +413,7 @@ const eq = new MultiSlider({
     '2kHz':  0,
     '8kHz':  0,
   },
-  onChange: v => console.log(v),
+  onChange: (v, s) => console.log(s.name, v, s.panel.values),
 });`,
 
   multislider_styles: `\
@@ -429,7 +429,7 @@ const mix = new MultiSlider({
     'PITCH': { value: 0.5,  style: 'wheel', springBack: true },
     'SEND':  { value: 0.3,  style: 'button' },
   },
-  onChange: v => console.log(v),
+  onChange: (v, s) => console.log(s.name, v, s.panel.values),
 });`,
 
   multislider_h_spring: `\
@@ -446,7 +446,7 @@ const eq = new MultiSlider({
     '2kHz':  { value: 0, springBack: true, springDuration: 0.8 },
     '8kHz':  0,
   },
-  onChange: v => console.log(v),
+  onChange: (v, s) => console.log(s.name, v, s.panel.values),
 });`,
 
   multidial: `\
@@ -461,7 +461,7 @@ const tone = new MultiDial({
     'MID':    50,
     'TREBLE': 50,
   },
-  onChange: v => console.log(v),
+  onChange: (v, d) => console.log(d.name, v, d.panel.values),
 });`,
 
   multidial_v: `\
@@ -477,7 +477,7 @@ const tone = new MultiDial({
     'MID':    50,
     'TREBLE': { value: 8000, min: 20, max: 20000, decimals: 0, style: 'pointer' },
   },
-  onChange: v => console.log(v),
+  onChange: (v, d) => console.log(d.name, v, d.panel.values),
 });`,
 
   dialrubber: `\
@@ -549,7 +549,7 @@ function setup() {
 }
 
 function draw() {
-  proControlBackground();
+  ProControls.background();
   // Read size.value every frame to drive a pulsing circle
   fill(30, 140, 220); noStroke();
   circle(210, 120, size.value + sin(frameCount * 0.08) * 18);
@@ -568,7 +568,7 @@ function setup() {
 }
 
 function draw() {
-  proControlBackground();
+  ProControls.background();
   // Read speed.value every frame to spin a square
   translate(215, 120);
   rotate(frameCount * speed.value);
@@ -584,7 +584,7 @@ const seq = new GridPad({
   cellSize: 20,
   hGroup: 2, vGroup: 2,
   label: ${label || "'PATTERN'"},
-  onChange: ({r, c, value, values, state}) => console.log(r, c, value, state),
+  onChange: (grid, pad) => console.log(pad.lastCell),
 });`,
 
   gridpad_percent: `\
@@ -595,7 +595,7 @@ const vel = new GridPad({
   cellSize: 20,
   hGroup: 2, vGroup: 2,
   label: ${label || "'VELOCITY'"},
-  onChange: ({r, c, value, values, state}) => console.log(r, c, value, state),
+  onChange: (grid, pad) => console.log(pad.lastCell),
 });`,
 
   gridpad_colorselect: `\
@@ -612,7 +612,7 @@ const seq = new GridPad({
     { color: '#0055cc', value: 'blue'  },
     { color: '#22aa44', value: 'green' },
   ],
-  onChange: ({r, c, value, values, state}) => console.log(r, c, value, state),
+  onChange: (grid, pad) => console.log(pad.lastCell),
 });`,
 
   gridpad_radio: `\
@@ -623,7 +623,7 @@ const sel = new GridPad({
   cellSize: 20,
   hGroup: 2, vGroup: 2,
   label: ${label || "'SELECT'"},
-  onChange: ({r, c, value, values, state}) => console.log(r, c, value, state),
+  onChange: (grid, pad) => console.log(pad.lastCell),
 });`,
 
   piano_basic: `\
@@ -633,7 +633,7 @@ const piano = new PianoPad({
   firstNote: 'C4',
   noteCount: 20,
   label: ${label || "'PIANO'"},
-  onChange: d => console.log(d.note, d.state),
+  onChange: key => console.log(key.note, key.state),
 });`,
 
   piano_chord: `\
@@ -644,8 +644,9 @@ const piano = new PianoPad({
   noteCount: 20,
   highlightedNotes: ['C3', 'E3', 'G3'],
   label: ${label || "'PIANO'"},
-  onChange: d => console.log(d.note, d.state),
-  onRelease: d => console.log('Released:', d.note),
+  onChange: key => console.log(key.note, key.state),
+  onRelease: key => console.log('Released:', key.note),
+  onHover: key => { if (key.state === 'highlight') console.log('Hover:', key.note); },
 });`,
 
   sliderSelector: `\
@@ -654,7 +655,7 @@ const sel = new SliderSelector({
   options: ['REVERB', 'DELAY', 'CHORUS', 'FLANGER', 'PHASER'],
   state: 1,
   label: ${label || "'FX MODE'"},
-  onChange: (i, v) => console.log(i, v),
+  onChange: (v, sel) => console.log(sel.state, v),
 });`,
 
   tagSelector: `\
@@ -665,7 +666,7 @@ const tags = new TagSelector({
   words: ['REVERB', 'DELAY', 'CHORUS', 'FLANGER', 'PHASER',
           'DISTORT', 'COMPRESS', 'EQ', 'GATE', 'LIMITER'],
   label: ${label || "'FX'"},
-  onChange: (sel, added, removed) => console.log(sel, added, removed),
+  onChange: (selected, tags) => console.log(selected, tags.lastChange),
 });`,
 
   adsr: `\
@@ -685,7 +686,7 @@ const range = new RangeSlider({
   valueLow: 0.2, valueHigh: 0.8,
   label: ${label || "'RANGE'"},
   readout: 'raw', decimals: 2,
-  onChange: (lo, hi) => console.log(lo, hi),
+  onChange: ({low, high}) => console.log(low, high),
 });`,
 
   rangeslider_h: `\
@@ -697,7 +698,7 @@ const range = new RangeSlider({
   horizontal: true,
   label: ${label || "'RANGE'"},
   readout: 'raw', decimals: 2,
-  onChange: (lo, hi) => console.log(lo, hi),
+  onChange: ({low, high}) => console.log(low, high),
 });`,
 
   panel: `\
@@ -717,7 +718,7 @@ pnl.add(new AnalogSlider({
   min: 0, max: 1, value: 0.75,
   label: 'GAIN', readout: 'db',
 }));
-pnl.add(new AnalogSwitch({
+pnl.add(new Switch({
   x: 190, y: 50,
   width: 52,
   states: ['OFF', 'ON'],
@@ -791,7 +792,7 @@ const dlg = new InputDialog({
   inputPlaceholder: 'Channel name...',
   buttons: ['Cancel', 'OK'],
   onSubmit: v => console.log('submit', v),
-  onButton: (i, lbl) => console.log(i, lbl),
+  onButton: (i, lbl, dlg) => console.log(i, lbl, dlg.value),
 });`,
 
   iconButton: `\
@@ -828,7 +829,7 @@ const menu = new Menu({
     'View',
     ['Help', 'About', 'Docs'],
   ],
-  onChange: (lbl, path) => console.log(path),
+  onChange: ({label, path}) => console.log(path),
 });`,
 
   menu_left: `\
@@ -841,7 +842,7 @@ const menu = new Menu({
     'View',
     ['Help', 'About', 'Docs'],
   ],
-  onChange: (lbl, path) => console.log(path),
+  onChange: ({label, path}) => console.log(path),
 });`,
 
   menu_bottom: `\
@@ -855,7 +856,7 @@ const menu = new Menu({
     'View',
     ['Help', 'About', 'Docs'],
   ],
-  onChange: (lbl, path) => console.log(path),
+  onChange: ({label, path}) => console.log(path),
 });`,
 
   menu_right: `\
@@ -868,7 +869,7 @@ const menu = new Menu({
     'View',
     ['Help', 'About', 'Docs'],
   ],
-  onChange: (lbl, path) => console.log(path),
+  onChange: ({label, path}) => console.log(path),
 });`,
 
   menu_popup: `\
@@ -881,7 +882,7 @@ const menu = new Menu({
     'View',
     ['Help', 'About', 'Docs'],
   ],
-  onChange: (lbl, path) => console.log(path),
+  onChange: ({label, path}) => console.log(path),
 });`,
 
   popupMenu: `\
@@ -893,7 +894,7 @@ const menu = new PopupMenu({
     'View',
     ['Help', 'About', 'Docs'],
   ],
-  onChange: (lbl, path) => console.log(path),
+  onChange: ({label, path}) => console.log(path),
 });`,
 
   popupMenuContext: `\
@@ -1018,8 +1019,8 @@ const con = new ConsolePanel({
   movable: false,
   resizable: false,
 });
-console.log('Sketch started — ProControls v1.0');
-console.info('ControlStyle: ' + ControlStyle);
+console.log('Sketch started — ProControls v' + ProControls.version);
+console.info('Style: ' + ProControls.style);
 console.log('Canvas: 360 × 200');
 console.warn('Low audio buffer — consider increasing latency');
 console.log('frameRate target: 60 fps');
