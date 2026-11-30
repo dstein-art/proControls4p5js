@@ -55,6 +55,10 @@ async function runOne(browser, v, ex) {
   if (ex.code !== null) await page.addInitScript(code => { window.__CODE = code; }, ex.code);
   await page.goto(`http://localhost:${PORT}/docs/example.html?c=${ex.c}`);
   await page.waitForTimeout(700);
+  if (process.env.SHOTS) {
+    fs.mkdirSync(process.env.SHOTS, { recursive: true });
+    await page.screenshot({ path: path.join(process.env.SHOTS, `p5v${v}-${ex.id.replace(/[^\w.-]+/g, '_')}.png`) });
+  }
   // Poke the canvas: hover, click, drag across a grid of points.
   const box = await page.evaluate(() => { const c = document.querySelector('canvas'); if (!c) return null; const r = c.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
   if (box) {

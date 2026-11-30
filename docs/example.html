@@ -189,16 +189,25 @@ function runCode(code) {
 }
 
 // Legacy: the snippet is the contents of setup(). Original preview behavior.
+// A draw() declared in the snippet is local to it, so it is returned and run here.
 function _runSetupOnly(code) {
+  let userDraw = null;
   window.setup = function () {
     createCanvas(W, H);
     ProControls.style = STYLE;
-    try { (new Function(code))(); }
+    try { userDraw = (new Function(code + '\n;return typeof draw === "function" ? draw : null;'))(); }
     catch (e) { console.warn('[example]', e.message); }
   };
 
   window.draw = function () {
     ProControls.background();
+    if (userDraw) {
+      push();
+      try { userDraw(); }
+      catch (e) { console.warn('[example draw]', e.message); }
+      pop();
+      return;
+    }
     // Drive animated display meters before they auto-draw this frame
     _lvl = lerp(_lvl, 0.5 + 0.4 * sin(frameCount * 0.035), 0.1);
     _lvl += random(-0.025, 0.025);

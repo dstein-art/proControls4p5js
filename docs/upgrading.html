@@ -665,7 +665,7 @@
 <tbody>
 <tr><td><a href="#destroy">8</a> <span class="tag-break">Breaking</span></td><td><code>panel.remove(child)</code> now takes the child out of the panel and keeps it. Before, it removed the whole panel. New <code>destroy()</code> on every control.</td><td>Use <code>ctrl.destroy()</code> to get rid of a control for good. Use <code>panel.remove(child)</code> only to take a child out.</td></tr>
 <tr><td><a href="#events">10</a> <span class="tag-break">Breaking</span></td><td>One event mechanism: <code>on(event, fn)</code>, <code>off()</code>, <code>once()</code>, with several handlers per event. Assigning <code>ctrl.onChange = fn</code> is retired.</td><td>Write <code>ctrl.on('change', fn)</code>. The options <code>{ onChange: fn }</code> still work.</td></tr>
-<tr><td><a href="#range">5</a> <span class="tag-behave">Behaviour</span></td><td>RangeSlider values are <code>{ low, high }</code> everywhere. Callbacks used to get <code>{ lo, hi }</code>.</td><td>Rename <code>lo</code> to <code>low</code> and <code>hi</code> to <code>high</code>.</td></tr>
+<tr><td><a href="#range">5</a> <span class="tag-behave">Behaviour</span></td><td>RangeSlider values are <code>{ low, high }</code> everywhere, including <code>bind()</code>. Callbacks and bound data used <code>{ lo, hi }</code>.</td><td>Rename <code>lo</code> to <code>low</code> and <code>hi</code> to <code>high</code>.</td></tr>
 <tr><td><a href="#meanings">9</a> <span class="tag-behave">Behaviour</span></td><td><code>change</code> fires while the value moves and <code>release</code> when the person lets go, on every control. Buttons and pads fire <code>press</code>.</td><td>Check buttons, IconButton and PianoPad callbacks.</td></tr>
 <tr><td><a href="#arguments">11</a> <span class="tag-behave">Behaviour</span></td><td>Every value event passes <code>(value, control)</code>. Panels pass the changed child, not every value. Several controls report a simpler value.</td><td>Use <code>panel.values</code> for all values. See the table for each control.</td></tr>
 <tr><td><a href="#names">14</a> <span class="tag-behave">Behaviour</span></td><td>Default names are lowerCamel: the label "My Freq" gives <code>myFreq</code>.</td><td>Read <code>values.myFreq</code>, not <code>values.MyFreq</code>. Old-style lookups still work, with a warning.</td></tr>
@@ -763,7 +763,8 @@ vol.<span class="fn">on</span>(<span class="str">'change'</span>, v =&gt; <span 
     <h2>RangeSlider value is { low, high } <span class="tag-behave">Behaviour</span></h2>
     <p class="desc">A RangeSlider's value now has one shape everywhere: <code>{ low, high }</code>. Callbacks used to get
     <code>{ lo, hi }</code>. Reading <code>value.lo</code> or <code>value.hi</code>, or setting
-    <code>{ lo, hi }</code>, still works for now, with a one-time warning.</p>
+    <code>{ lo, hi }</code>, still works for now, with a one-time warning. <code>bind()</code> also uses
+    <code>low</code> and <code>high</code> now, so rename those fields in a bound data object.</p>
     <div class="ba">
       <div><div class="ba-label ba-old">Before (0.8)</div><pre><code><span class="kw">new</span> <span class="fn">RangeSlider</span>({
   onChange: r =&gt; <span class="fn">band</span>(r.lo, r.hi),
@@ -772,6 +773,12 @@ vol.<span class="fn">on</span>(<span class="str">'change'</span>, v =&gt; <span 
   onChange: r =&gt; <span class="fn">band</span>(r.low, r.high),
 });
 range.value = { low: <span class="num">200</span>, high: <span class="num">800</span> };</code></pre></div>
+    </div>
+    <div class="ba">
+      <div><div class="ba-label ba-old">Before (0.8)</div><pre><code><span class="kw">const</span> band = { lo: <span class="num">200</span>, hi: <span class="num">800</span> };
+range.<span class="fn">bind</span>(band);</code></pre></div>
+      <div><div class="ba-label ba-new">After (0.9)</div><pre><code><span class="kw">const</span> band = { low: <span class="num">200</span>, high: <span class="num">800</span> };
+range.<span class="fn">bind</span>(band);</code></pre></div>
     </div>
   </section>
 

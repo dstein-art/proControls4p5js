@@ -107,7 +107,7 @@ Upgrading a 0.8 sketch? The [Upgrading to 0.9](https://procontrols.org/docs/upgr
 
 - **`remove()` vs `destroy()`.** `panel.remove(child)` now takes the child out of the panel without destroying it, so you can add it again. To delete a control, call `ctrl.destroy()`. `ctrl.remove()` with no argument still destroys, as an alias.
 - **One event mechanism.** Use `ctrl.on('change', fn)` or the `onChange` option. The property form `ctrl.onChange = fn` is retired: it still works but warns once, and it only replaces a handler set the same way, leaving handlers added with `on()` or the options.
-- **RangeSlider values** are `{ low, high }` everywhere (callbacks used to get `lo, hi`).
+- **RangeSlider values** are `{ low, high }` everywhere, including `bind()` (callbacks and bound data used `lo, hi`).
 - **Event meanings.** `press`, `change` and `release` now mean the same thing on every control. Some controls fire them at new times. For example a PianoPad hover is now the `hover` event (`onHover`), not `change`.
 - **Callback arguments** are `(value, control)` everywhere. A Switch handler gets the label, not `(index, label)`; read `sw.state` for the index. IconButton `onClick` gets `(value, control)`. InputDialog `onButton` gets `(index, label, dialog)`; read the text as `dialog.value`. A panel's `change` handler gets the changed child's value and the child, not a snapshot of all values; use `panel.values` for those.
 - **Default names are lowerCamel.** A label `'My Freq'` gives the name `myFreq`; a control with no label gets `analogSlider1`, `dial2` … Keys in `panel.values` use the new names. Lookups with the old style (`MyFreq`) still work but warn once.

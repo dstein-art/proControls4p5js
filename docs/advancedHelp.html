@@ -754,7 +754,7 @@ multiSlider.<span class="fn">bind</span>(data);  <span class="cmt">// Auto-match
       <li><strong>MultiSlider / MultiDial:</strong> Match the slider or dial names (the keys of <code>sliders</code> / <code>dials</code>)</li>
       <li><strong>GridPad:</strong> Bind one field to the whole grid: <code>gridPad.bind(data, 'pattern')</code></li>
       <li><strong>XYPad:</strong> Use <code>x</code> and <code>y</code> properties</li>
-      <li><strong>RangeSlider:</strong> Use <code>lo</code> and <code>hi</code> properties (its <code>.value</code> is <code>{ low, high }</code>, but bound data keeps <code>lo</code> / <code>hi</code>)</li>
+      <li><strong>RangeSlider:</strong> Use <code>low</code> and <code>high</code> properties, the same as its <code>.value</code>. (Before 0.9 these were <code>lo</code> and <code>hi</code>; a data object with only <code>lo</code> / <code>hi</code> warns once.)</li>
       <li><strong>GridView:</strong> Bind to array; columns must match object property names</li>
     </ul>
 

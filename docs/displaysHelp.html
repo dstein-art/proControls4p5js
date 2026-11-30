@@ -1076,7 +1076,7 @@
         <tr><td>x, y</td><td>number</td><td>0</td><td>Top-left position of the panel.</td></tr>
         <tr><td>width</td><td>number</td><td>280</td><td>Panel width in pixels.</td></tr>
         <tr><td>height</td><td>number</td><td>200</td><td>Panel height (visible viewport) in pixels.</td></tr>
-        <tr><td>text</td><td>string</td><td>''</td><td>Wiki Markup source. Can be set at any time.</td></tr>
+        <tr><td>text</td><td>string</td><td>sample text</td><td>Wiki Markup source. Can be set at any time. Leave it out to show a short sample of the syntax.</td></tr>
         <tr><td>fontSize</td><td>number</td><td>12</td><td>Base font size in pixels. Headings scale relative to this.</td></tr>
         <tr><td>padding</td><td>number</td><td>10</td><td>Inner padding on all sides.</td></tr>
         <tr><td>lineSpacing</td><td>number</td><td>1.5</td><td>Line-height multiplier applied to <code>fontSize</code>.</td></tr>
@@ -1115,7 +1115,7 @@
         <tr><td><code>'''bold'''</code></td><td><strong>Bold</strong> text</td></tr>
         <tr><td><code>''italic''</code></td><td><em>Italic</em> text</td></tr>
         <tr><td><code>'''''bold italic'''''</code></td><td><strong><em>Bold italic</em></strong> text</td></tr>
-        <tr><td><code>[[label]]</code> or <code>[[url|label]]</code></td><td>Link text (rendered in accent color)</td></tr>
+        <tr><td><code>[[url|label]]</code> or <code>[[url]]</code></td><td>Link text (rendered in accent color). The address is the click target.</td></tr>
         <tr><td><code>* item</code></td><td>Bullet list item</td></tr>
         <tr><td><code>** item</code></td><td>Sub-bullet list item</td></tr>
         <tr><td><code># item</code></td><td>Numbered list item</td></tr>
@@ -1169,7 +1169,7 @@ doc.on('click', (href, control) => {
   <!-- ConsolePanel -->
   <section id="consolePanel">
     <h2>ConsolePanel <span class="tag ext">Display</span></h2>
-    <p class="desc">A floating, scrollable log panel that intercepts <code>console.log</code>, <code>console.warn</code>, <code>console.error</code>, and <code>console.info</code> calls as well as uncaught runtime errors and unhandled promise rejections. Messages are color-coded by type, timestamped, and always auto-scroll so the most recently added line is visible at the bottom. Consecutive identical messages (same type and text) are collapsed into a single entry showing the repeat count and the most recent timestamp — e.g. <code>[12:04:31 ×5] redraw tick</code>. A <strong>CLR</strong> button clears the log; a <strong>−/+</strong> toggle minimizes the panel to just its title bar. The panel is movable, resizable, and minimizable by default.</p>
+    <p class="desc">A floating, scrollable log panel that intercepts <code>console.log</code>, <code>console.warn</code>, <code>console.error</code>, and <code>console.info</code> calls as well as uncaught runtime errors and unhandled promise rejections. Messages are color-coded by type, timestamped, and auto-scroll so the most recently added line is visible at the bottom (unless the panel is paused). Consecutive identical messages (same type and text) are collapsed into a single entry showing the repeat count and the most recent timestamp — e.g. <code>[12:04:31 ×5] redraw tick</code>. A <strong>CLR</strong> button clears the log; a pause button freezes the view while new messages keep being collected; a <strong>−/+</strong> toggle minimizes the panel to just its title bar. The panel is movable, resizable, and minimizable by default. Without <code>x</code> and <code>y</code> it docks to the bottom of the canvas, full width (above a visible <a href="#statusPanel">StatusPanel</a>).</p>
 
     <div class="sig">new ConsolePanel(opts)</div>
 
@@ -1177,9 +1177,9 @@ doc.on('click', (href, control) => {
     <table class="opts">
       <thead><tr><th>Option</th><th>Type</th><th>Default</th><th>Description</th></tr></thead>
       <tbody>
-        <tr><td>x, y</td><td>number</td><td>20, 20</td><td>Canvas position of the panel's top-left corner.</td></tr>
-        <tr><td>width</td><td>number</td><td>400</td><td>Panel width in pixels.</td></tr>
-        <tr><td>height</td><td>number</td><td>200</td><td>Panel height in pixels.</td></tr>
+        <tr><td>x, y</td><td>number</td><td>docked</td><td>Canvas position of the panel's top-left corner. Leave out both to dock the panel to the bottom of the canvas at full canvas width (this overrides <code>width</code>).</td></tr>
+        <tr><td>width</td><td>number</td><td>canvas width</td><td>Panel width in pixels.</td></tr>
+        <tr><td>height</td><td>number</td><td>90</td><td>Panel height in pixels.</td></tr>
         <tr><td>label</td><td>string</td><td>'Console'</td><td>Text shown in the title bar.</td></tr>
         <tr><td>movable</td><td>boolean</td><td>true</td><td>When <code>false</code> the panel cannot be repositioned by dragging.</td></tr>
         <tr><td>resizable</td><td>boolean</td><td>true</td><td>A resize grip appears in the bottom-right corner; drag it to resize the panel at runtime.</td></tr>
@@ -1261,14 +1261,16 @@ console.warn('Reused on every open call');
       <tbody>
         <tr><td>Drag title bar</td><td>Repositions the panel (when <code>movable</code> is <code>true</code>).</td></tr>
         <tr><td>Click −/+ button</td><td>Minimizes or restores the panel (when <code>minimizable</code> is <code>true</code>).</td></tr>
-        <tr><td>Scroll wheel</td><td>Scrolls the message log. The next incoming message will always snap back to the bottom.</td></tr>
+        <tr><td>Scroll wheel</td><td>Scrolls the message log. When not paused, the next incoming message snaps back to the bottom.</td></tr>
         <tr><td>Drag scrollbar</td><td>Scrolls by dragging the thin scrollbar on the right edge (visible when content overflows).</td></tr>
         <tr><td>Click CLR button</td><td>Clears all messages.</td></tr>
+        <tr><td>Click pause button</td><td>Freezes the visible log so you can read it; messages keep arriving in the background. Click again to show them and jump to the bottom.</td></tr>
+        <tr><td>Double-click title bar</td><td>Restores the starting position, size and minimized state.</td></tr>
         <tr><td>Drag resize grip</td><td>Resizes the panel from the bottom-right corner (when <code>resizable</code> is <code>true</code>).</td></tr>
       </tbody>
     </table>
 
-    <div class="note"><strong>Console passthrough:</strong> intercepted methods still call the original browser console functions, so DevTools output is unaffected. Call <code>.destroy()</code> to fully restore the originals.</div>
+    <div class="note"><strong>Console passthrough:</strong> intercepted methods still call the original browser console functions, so DevTools output is unaffected. Call <code>.destroy()</code> to fully restore the originals. <code>console.clear()</code> clears only the browser console — use <code>.clear()</code> (or the CLR button) to empty the panel.</div>
 
     <h3>Example</h3>
     <div class="example-row">

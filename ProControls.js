@@ -6048,7 +6048,14 @@ class RangeSlider extends ProControl {
     if (high !== undefined) this.valueHigh = this.step > 0 ? _pcSnap(high, this.step, this.min, this.max) : high;
   }
 
-  _getBindingFields() { return {lo: 'valueLow', hi: 'valueHigh'}; }
+  _getBindingFields() { return { low: 'valueLow', high: 'valueHigh' }; }
+
+  bind(dataObj, fieldName) {
+    if (dataObj && fieldName === undefined && !('low' in dataObj) && ('lo' in dataObj || 'hi' in dataObj)) {
+      _pcWarn("RangeSlider now binds to low and high, not lo and hi. Rename the fields in your data object to low and high.", 'range-bind-lohi');
+    }
+    return super.bind(dataObj, fieldName);
+  }
 
   _cloneOpts() {
     return {
@@ -8371,7 +8378,7 @@ window.PopupMenu = PopupMenu;
 // Supported syntax:
 //   = Heading 1 =    == Heading 2 ==    === Heading 3 ===
 //   '''bold'''    ''italic''    '''''bold italic'''''
-//   [[link text]]  or  [[url|display text]]
+//   [[url|display text]]  or  [[url]]
 //   * Bullet item    ** Sub-bullet
 //   # Numbered item  ## Sub-numbered
 //   : Indented block

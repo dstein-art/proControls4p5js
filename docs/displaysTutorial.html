@@ -719,7 +719,8 @@
       A <strong>VUMeter</strong> is a vertical bar meter — the kind you see on a mixing console or
       audio interface. The bar rises and falls to show a signal level in real time. You drive it
       from your sketch code by setting its <code>value</code> property (0–1 by default) in your
-      <code>draw()</code> loop.
+      <code>draw()</code> loop. It is built on <a href="slidersHelp.html#slider">AnalogSlider</a>: a column of
+      LED segments sits beside the fader, and the readout shows the level in dB.
     </p>
 
     <!-- Step 1 -->
@@ -758,19 +759,20 @@ function draw() {
         <span class="step-title">Customizing the meter</span>
       </div>
       <p class="step-body">
-        Use <code>label</code> to add a text label, <code>peak</code> to show a hanging peak
-        indicator dot that falls slowly after the signal drops, and <code>segments</code> to
-        split the bar into discrete blocks (like a classic LED meter). Try changing these!
+        Use <code>label</code> to add a text label, <code>segCount</code> to set how many LED
+        segments the column has (20 by default) and <code>meterWidth</code> for how wide the
+        column is (8 pixels by default). The meter always holds the peak: the highest lit segment
+        stays on for a moment, then falls slowly after the signal drops. Try changing these!
       </p>
       <div class="example-row">
         <div class="live-editor">
-          <div class="live-hint">editable — try changing segments or removing peak</div>
+          <div class="live-hint">editable — try changing segCount or meterWidth</div>
           <textarea class="live-code" spellcheck="false">const meter = new VUMeter({
   x: 20, y: 20,
   width: 50, height: 220,
   label: 'LEVEL',
-  peak: true,      // show a hanging peak dot
-  segments: 20,    // split into 20 LED-style blocks
+  segCount: 12,     // 12 LED segments
+  meterWidth: 12,   // a wider LED column
 });
 
 function draw() {
@@ -785,24 +787,25 @@ function draw() {
     <div class="step">
       <div class="step-header">
         <span class="step-badge">Step 3</span>
-        <span class="step-title">Setting the danger zone</span>
+        <span class="step-title">Zone colors</span>
       </div>
       <p class="step-body">
-        Use <code>warnAt</code> to set where the bar turns yellow, and <code>dangerAt</code>
-        to set where it turns red — both as fractions of 0–1. This lets you mark the
-        "safe zone," the "caution zone," and the "clip zone" visually, just like a
-        real mixing board.
+        The bottom 60% of the segments use <code>colorLow</code> (green), up to 85% use
+        <code>colorMid</code> (yellow) and the top 15% use <code>colorHigh</code> (red), just like
+        the safe, caution and clip zones on a mixing board. The zones are fixed, but you can change
+        the colors. Give them as <code>'#rrggbb'</code> strings; unlit segments are drawn as a faint
+        version of the same color.
       </p>
       <div class="example-row">
         <div class="live-editor">
-          <div class="live-hint">editable — try adjusting warnAt and dangerAt</div>
+          <div class="live-hint">editable — try other colors</div>
           <textarea class="live-code" spellcheck="false">const meter = new VUMeter({
   x: 20, y: 20,
   width: 50, height: 220,
   label: 'GAIN',
-  peak: true,
-  warnAt:   0.7,   // yellow above 70%
-  dangerAt: 0.9,   // red above 90%
+  colorLow:  '#2299ff',   // bottom 60%
+  colorMid:  '#aa66ff',   // 60–85%
+  colorHigh: '#ff3399',   // top 15%
 });
 
 function draw() {
@@ -831,12 +834,12 @@ function draw() {
           <div class="live-hint">editable — try making the left and right signals different</div>
           <textarea class="live-code" spellcheck="false">const L = new VUMeter({
   x: 8, y: 20, width: 30, height: 200,
-  label: 'L', peak: true, segments: 16,
+  label: 'L', segCount: 16,
 });
 
 const R = new VUMeter({
   x: 48, y: 20, width: 30, height: 200,
-  label: 'R', peak: true, segments: 16,
+  label: 'R', segCount: 16,
 });
 
 function draw() {
@@ -861,8 +864,9 @@ function draw() {
     </div>
     <p class="ctrl-desc">
       A <strong>VUDial</strong> is a circular level indicator — like the large needle meters
-      on vintage studio gear. An arc sweeps from low to high as the value increases.
-      Set <code>value</code> from your <code>draw()</code> loop just like VUMeter.
+      on vintage studio gear. A ring of LED segments lights up from low to high as the value
+      increases, with the same peak hold and green / yellow / red zones as VUMeter. It is built on
+      <a href="slidersHelp.html#dial">Dial</a>. Set <code>value</code> from your <code>draw()</code> loop just like VUMeter.
     </p>
 
     <!-- Step 1 -->
@@ -896,20 +900,20 @@ function draw() {
       </div>
       <p class="step-body">
         The <code>size</code> option controls the diameter. You can add a <code>label</code>,
-        set <code>warnAt</code> and <code>dangerAt</code> thresholds for color changes,
-        and show a numeric readout with <code>readout: 'raw'</code>.
+        set the number of LEDs in the ring with <code>segCount</code> (24 by default), and show the
+        plain number instead of dB with <code>readout: 'raw'</code>. <code>colorLow</code>,
+        <code>colorMid</code> and <code>colorHigh</code> work as on VUMeter.
       </p>
       <div class="example-row">
         <div class="live-editor">
-          <div class="live-hint">editable — try changing size, warnAt, or dangerAt</div>
+          <div class="live-hint">editable — try changing size or segCount</div>
           <textarea class="live-code" spellcheck="false">const dial = new VUDial({
   x: 40, y: 25,
   size: 120,
   label: 'OUTPUT',
   readout: 'raw',
   decimals: 2,
-  warnAt:   0.7,
-  dangerAt: 0.9,
+  segCount: 16,
 });
 
 function draw() {
@@ -941,13 +945,11 @@ function draw() {
   min: -60, max: 0,
   readout: 'raw',
   decimals: 1,
-  warnAt:   0.75,   // 75% → −15 dBFS
-  dangerAt: 0.92,   // 92% → −5 dBFS
 });
 
 function draw() {
-  // Animate from −60 to near 0
-  dbMeter.value = (sin(frameCount * 0.03) + 1) / 2;
+  // Animate from −60 to 0
+  dbMeter.value = map(sin(frameCount * 0.03), -1, 1, -60, 0);
 }</textarea>
         </div>
         <iframe class="example-frame" src="example.html?c=vudial" width="165" height="165" scrolling="no" frameborder="0" loading="lazy" title="VUDial dB range"></iframe>
@@ -963,17 +965,17 @@ function draw() {
       <p class="step-body">
         In a real project you would drive the meter from audio analysis or a sensor reading.
         Here we simulate a signal with noise to show how a responsive meter looks.
-        Use <code>smoothing</code> (0–1) to add ballistic lag so the needle does not jump instantly.
+        The meter shows each value as soon as you set it, so to make it fall back gently like an
+        analog needle, smooth the signal yourself — here by letting <code>target</code> decay a
+        little every frame.
       </p>
       <div class="example-row">
         <div class="live-editor">
-          <div class="live-hint">editable — try changing the smoothing value</div>
+          <div class="live-hint">editable — try changing the decay factor</div>
           <textarea class="live-code" spellcheck="false">const meter = new VUDial({
   x: 40, y: 25,
   size: 120,
   label: 'SIGNAL',
-  warnAt: 0.75, dangerAt: 0.92,
-  smoothing: 0.85,   // ballistic lag (0 = instant, 1 = frozen)
 });
 
 let target = 0;
@@ -987,8 +989,8 @@ function draw() {
         <iframe class="example-frame" src="example.html?c=vudial" width="165" height="165" scrolling="no" frameborder="0" loading="lazy" title="VUDial smoothing"></iframe>
       </div>
       <div class="tip">
-        <strong>Tip:</strong> <code>smoothing</code> is available on both VUMeter and VUDial.
-        A value around 0.8–0.9 gives the classic "needle ballistics" feel of analog meters.
+        <strong>Tip:</strong> A decay factor of about 0.9–0.97 per frame gives the classic
+        "needle ballistics" feel of analog meters. The same trick works for VUMeter.
       </div>
     </div>
   </div>
@@ -1001,31 +1003,32 @@ function draw() {
   <div class="ctrl-section" id="ledmeter">
     <div class="ctrl-header">
       <h2>LEDMeter</h2>
-      <span class="ctrl-tag">LED Bar</span>
+      <span class="ctrl-tag">Numeric Display</span>
     </div>
     <p class="ctrl-desc">
-      A <strong>LEDMeter</strong> is a horizontal bar of discrete LED segments — the kind
-      of level meter you see on a guitar tuner or effects pedal. Unlike VUMeter, it always
-      displays as distinct blocks and is usually wider than it is tall.
+      A <strong>LEDMeter</strong> shows a number on glowing 7-segment digits — the kind of
+      readout you see on a synth, a lab instrument or an alarm clock. Set its <code>value</code>
+      from your sketch and the digits update.
     </p>
 
     <!-- Step 1 -->
     <div class="step">
       <div class="step-header">
         <span class="step-badge">Step 1</span>
-        <span class="step-title">Your first LED meter</span>
+        <span class="step-title">Your first LED display</span>
       </div>
       <p class="step-body">
-        A one-liner creates a horizontal bar of LED segments. Set <code>value</code> (0–1)
-        from your sketch to light up segments from left to right.
+        A one-liner creates a five-digit display that shows <code>value</code> with two decimal
+        places. The number is right-aligned; if it is too wide for the digits, the display shows
+        <code>-----</code>.
       </p>
       <div class="example-row">
         <div class="live-editor">
           <div class="live-hint">editable — changes update the preview</div>
-          <textarea class="live-code" spellcheck="false">const bar = new LEDMeter();
+          <textarea class="live-code" spellcheck="false">const display = new LEDMeter();
 
 function draw() {
-  bar.value = (sin(frameCount * 0.05) + 1) / 2;
+  display.value = (sin(frameCount * 0.05) + 1) / 2;
 }</textarea>
         </div>
         <iframe class="example-frame" src="example.html?c=ledmeter" width="200" height="110" scrolling="no" frameborder="0" loading="lazy" title="LEDMeter basic"></iframe>
@@ -1036,27 +1039,27 @@ function draw() {
     <div class="step">
       <div class="step-header">
         <span class="step-badge">Step 2</span>
-        <span class="step-title">Setting segments and size</span>
+        <span class="step-title">Digits, decimals and color</span>
       </div>
       <p class="step-body">
-        Use <code>segments</code> to control how many LEDs the bar is divided into.
-        More segments means finer resolution. The <code>width</code> and <code>height</code>
-        options control the overall size of the bar.
+        <code>digits</code> sets how many digit positions there are (a minus sign takes one),
+        <code>decimals</code> how many places after the point, and <code>ledColor</code> the color
+        of the lit segments. <code>digitW</code>, <code>digitH</code> and <code>digitGap</code>
+        change the size of each digit; the panel sizes itself to fit.
       </p>
       <div class="example-row">
         <div class="live-editor">
-          <div class="live-hint">editable — try changing segments or the bar size</div>
-          <textarea class="live-code" spellcheck="false">const bar = new LEDMeter({
-  x: 10, y: 35,
-  width: 180, height: 22,
-  label: 'INPUT',
-  segments: 24,    // 24 individual LED blocks
-  warnAt:   0.7,   // yellow past 70%
-  dangerAt: 0.9,   // red past 90%
+          <div class="live-hint">editable — try changing digits, decimals or ledColor</div>
+          <textarea class="live-code" spellcheck="false">const display = new LEDMeter({
+  x: 20, y: 15,
+  label: 'TEMPO',
+  min: 40, max: 240,
+  digits: 5, decimals: 1,
+  ledColor: '#ff5533',
 });
 
 function draw() {
-  bar.value = (sin(frameCount * 0.04) + 1) / 2;
+  display.value = map(sin(frameCount * 0.02), -1, 1, 40, 240);
 }</textarea>
         </div>
         <iframe class="example-frame" src="example.html?c=ledmeter" width="200" height="110" scrolling="no" frameborder="0" loading="lazy" title="LEDMeter with options"></iframe>
@@ -1067,27 +1070,27 @@ function draw() {
     <div class="step">
       <div class="step-header">
         <span class="step-badge">Step 3</span>
-        <span class="step-title">Multiple meters stacked</span>
+        <span class="step-title">Percent and dB readouts</span>
       </div>
       <p class="step-body">
-        Stack several LEDMeters vertically to create a channel strip or a multi-band display.
-        Position them with explicit <code>y</code> values so they line up neatly.
+        By default the display shows the value itself (<code>readout: 'raw'</code>). Set
+        <code>readout: 'percent'</code> to show where the value sits between <code>min</code> and
+        <code>max</code> as 0–100, or <code>readout: 'db'</code> to show it in decibels
+        (it bottoms out at −99 at <code>min</code>).
       </p>
       <div class="example-row">
         <div class="live-editor">
-          <div class="live-hint">editable — try adding a third bar or changing the speeds</div>
-          <textarea class="live-code" spellcheck="false">const opts = { x: 10, width: 180, height: 18, segments: 20,
-               warnAt: 0.7, dangerAt: 0.9 };
-
-const ch1 = new LEDMeter({ ...opts, y: 18, label: 'CH 1' });
-const ch2 = new LEDMeter({ ...opts, y: 54, label: 'CH 2' });
+          <div class="live-hint">editable — try switching the readouts</div>
+          <textarea class="live-code" spellcheck="false">const pct = new LEDMeter({ x: 10, y: 10, readout: 'percent', decimals: 0, digits: 3, label: '%' });
+const db  = new LEDMeter({ x: 90, y: 10, readout: 'db', decimals: 1, label: 'dB' });
 
 function draw() {
-  ch1.value = (sin(frameCount * 0.05) + 1) / 2;
-  ch2.value = (cos(frameCount * 0.04) + 1) / 2;
+  const level = (sin(frameCount * 0.04) + 1) / 2;
+  pct.value = level;
+  db.value  = level;
 }</textarea>
         </div>
-        <iframe class="example-frame" src="example.html?c=ledmeter" width="200" height="110" scrolling="no" frameborder="0" loading="lazy" title="LEDMeter stacked"></iframe>
+        <iframe class="example-frame" src="example.html?c=ledmeter" width="200" height="110" scrolling="no" frameborder="0" loading="lazy" title="LEDMeter readouts"></iframe>
       </div>
     </div>
 
@@ -1100,23 +1103,24 @@ function draw() {
       <p class="step-body">
         In practice you feed the LEDMeter from a computed number — the amplitude of an audio
         signal, the speed of a physics object, or anything that changes over time. Here a
-        ConsolePanel shows the raw value alongside the meter.
+        ConsolePanel logs the same value as the display.
       </p>
       <div class="example-row">
         <div class="live-editor">
           <div class="live-hint">editable — watch the value in the console as you change the formula</div>
           <textarea class="live-code" spellcheck="false">openConsolePanel();
 
-const bar = new LEDMeter({
-  x: 10, y: 100, width: 300, height: 20,
-  segments: 24, warnAt: 0.7, dangerAt: 0.9,
+const display = new LEDMeter({
+  x: 10, y: 20,
+  label: 'VELOCITY',
+  decimals: 3,
 });
 
 let vel = 0;
 function draw() {
   vel += random(-0.05, 0.05);
   vel = constrain(vel, 0, 1);
-  bar.value = vel;
+  display.value = vel;
   if (frameCount % 15 === 0) console.log(vel.toFixed(3));
 }</textarea>
         </div>
@@ -1151,7 +1155,9 @@ function draw() {
       <p class="step-body">
         Create an ADSRDisplay with default values and it shows a classic envelope shape.
         The four properties are <code>attack</code>, <code>decay</code>, <code>sustain</code>,
-        and <code>release</code> — all 0–1 fractions of their maximum time.
+        and <code>release</code>. Attack, decay and release are times in seconds, and the three
+        share 70% of the width in proportion to each other; the other 30% is the sustain hold.
+        Sustain is a level from 0 to 1. Set <code>envelopeColor</code> to change the line color.
       </p>
       <div class="example-row">
         <div class="live-editor">
@@ -1280,8 +1286,8 @@ function draw() {
       <span class="ctrl-tag">Rich Text Panel</span>
     </div>
     <p class="ctrl-desc">
-      A <strong>Markup</strong> control displays styled text — paragraphs, bold, italic, links,
-      and separators — rendered on the canvas. Use it for help text, status readouts, or any
+      A <strong>Markup</strong> control displays styled text — headings, paragraphs, bold, italic,
+      lists, links and separators — rendered on the canvas. It uses Wiki-style markup, not Markdown. Use it for help text, status readouts, or any
       formatted copy that belongs inside your ProControls layout.
     </p>
 
@@ -1292,8 +1298,9 @@ function draw() {
         <span class="step-title">Your first markup panel</span>
       </div>
       <p class="step-body">
-        Pass a string to the <code>text</code> option. Plain text is displayed as-is.
-        The panel auto-sizes to fit its content.
+        Pass a string to the <code>text</code> option. Plain text is displayed as-is, and each
+        <code>\n</code> starts a new line. The panel is 280 × 200 unless you set <code>width</code>
+        and <code>height</code>; longer text scrolls with the mouse wheel.
       </p>
       <div class="example-row">
         <div class="live-editor">
@@ -1310,12 +1317,15 @@ function draw() {
     <div class="step">
       <div class="step-header">
         <span class="step-badge">Step 2</span>
-        <span class="step-title">Formatting — bold, italic, and separators</span>
+        <span class="step-title">Formatting — headings, bold, italic, lists and separators</span>
       </div>
       <p class="step-body">
-        Wrap text in <code>**double asterisks**</code> for bold and <code>*single asterisks*</code>
-        for italic. A line containing only <code>---</code> becomes a horizontal rule that
-        separates sections.
+        Start and end a line with <code>=</code> for a heading (<code>== Smaller ==</code>,
+        <code>=== Smaller still ===</code>). Wrap text in three single quotes,
+        <code>'''like this'''</code>, for bold and two, <code>''like this''</code>, for italic
+        (five for both). Start a line with <code>* </code> for a bullet, <code>** </code> for a
+        sub-bullet, <code># </code> for a numbered item or <code>: </code> to indent it. A line of
+        four or more dashes, <code>----</code>, becomes a horizontal rule, and an empty line adds a gap.
       </p>
       <div class="example-row">
         <div class="live-editor">
@@ -1323,12 +1333,17 @@ function draw() {
           <textarea class="live-code" spellcheck="false">const info = new Markup({
   x: 10, y: 10,
   width: 260,
+  height: 200,
   text:
-    '**ProControls** for p5.js\n' +
-    '*by David Stein*\n' +
-    '---\n' +
-    'Drag · Scroll wheel · Touch\n' +
-    'All controls are **live editable**.',
+    '= ProControls =\n' +
+    "''by David Stein''\n" +
+    '----\n' +
+    '== Works with ==\n' +
+    '* Drag\n' +
+    '* Scroll wheel\n' +
+    '** and touch\n' +
+    '# Make a control\n' +
+    "# Edit it '''live'''",
 });</textarea>
         </div>
         <iframe class="example-frame" src="example.html?c=markup" width="280" height="220" scrolling="no" frameborder="0" loading="lazy" title="Markup formatting"></iframe>
@@ -1342,8 +1357,8 @@ function draw() {
         <span class="step-title">Links and click callbacks</span>
       </div>
       <p class="step-body">
-        Add a link with <code>[label](url)</code> syntax. Clicking a link opens the URL
-        in a new tab by default. To handle the link yourself, listen for the <code>click</code>
+        Add a link with <code>[[url|label]]</code>, or <code>[[url]]</code> to show the address
+        itself. Clicking a link opens the URL in a new tab by default. To handle the link yourself, listen for the <code>click</code>
         event with <code>info.on('click', fn)</code> or the <code>onClick</code> option. The handler
         gets <code>(href, control)</code>; <code>href</code> is <code>null</code> when the click
         was not on a link. While a handler is set, links no longer open by themselves.
@@ -1356,8 +1371,8 @@ function draw() {
 const info = new Markup({
   x: 10, y: 100, width: 260,
   text:
-    '**ProControls** — visit\n' +
-    '[the docs](https://procontrols.org)\n' +
+    "'''ProControls''' — visit\n" +
+    '[[https://procontrols.org|the docs]]\n' +
     'for the full reference.',
 });
 
@@ -1377,23 +1392,30 @@ info.on('click', (href, control) => {
         <span class="step-title">Updating text dynamically</span>
       </div>
       <p class="step-body">
-        Set the <code>text</code> property at any time to update what the Markup panel displays.
-        This is useful for status readouts that should update as your sketch runs —
-        for example, showing the current frame rate or a sensor value.
+        Set the <code>text</code> property (or <code>value</code>, which is the same) at any time to
+        update what the Markup panel displays. This is useful for status readouts that should
+        update as your sketch runs — for example, showing the current frame rate or a sensor value.
+        Because this example has its own <code>draw()</code>, it also needs a <code>setup()</code>.
       </p>
       <div class="example-row">
         <div class="live-editor">
           <div class="live-hint">editable — watch the values update in the preview</div>
-          <textarea class="live-code" spellcheck="false">const status = new Markup({
-  x: 10, y: 10,
-  width: 260,
-  text: 'Loading...',
-});
+          <textarea class="live-code" spellcheck="false">let status;
+
+function setup() {
+  createCanvas(280, 220);
+  status = new Markup({
+    x: 10, y: 10,
+    width: 260,
+    text: 'Loading...',
+  });
+}
 
 function draw() {
+  ProControls.background();
   if (frameCount % 10 === 0) {
     status.text =
-      '**Status**\n' +
+      '== Status ==\n' +
       'Frame: ' + frameCount + '\n' +
       'FPS: ' + Math.round(frameRate()) + '\n' +
       'Time: ' + (millis() / 1000).toFixed(1) + 's';
@@ -1456,15 +1478,26 @@ console.log('Every console.log appears here.');</textarea>
         <span class="step-title">Sizing and options</span>
       </div>
       <p class="step-body">
-        Set <code>width</code> and <code>height</code> to control the panel size.
-        The <code>maxLines</code> option caps how many lines are kept before older ones
-        are dropped. You can also set <code>movable: false</code> to lock the panel
-        in place so users cannot drag it around.
+        Without options the panel is as wide as the canvas, 90 pixels tall, docked to the
+        bottom, and titled <code>Console</code>. Pass options the first time you call
+        <code>openConsolePanel()</code> (or to <code>new ConsolePanel()</code>) to change that:
+        <code>x</code> and <code>y</code> place it, <code>width</code> and <code>height</code> size
+        it, <code>maxMessages</code> caps how many messages are kept before older ones are dropped
+        (100 by default), and <code>timestamps: false</code> hides the time on each line.
+        <code>movable: false</code>, <code>resizable: false</code> and <code>minimizable: false</code>
+        lock the panel so users cannot drag, resize or collapse it.
       </p>
       <div class="example-row">
         <div class="live-editor">
-          <div class="live-hint">editable — try changing maxLines or width</div>
-          <textarea class="live-code" spellcheck="false">openConsolePanel();
+          <div class="live-hint">editable — try changing maxMessages or width</div>
+          <textarea class="live-code" spellcheck="false">openConsolePanel({
+  x: 10, y: 10,
+  width: 340, height: 150,
+  label: 'Log',
+  maxMessages: 4,      // keep only the last 4
+  timestamps: false,
+  movable: false,
+});
 
 // Log a few lines to fill the panel
 for (let i = 1; i <= 6; i++) {
@@ -1512,8 +1545,9 @@ const vol = new AnalogSlider({
         <span class="step-title">Clearing and controlling the log</span>
       </div>
       <p class="step-body">
-        Call <code>console.clear()</code> to empty the panel, or use
-        <code>log.clear()</code> directly on the ConsolePanel instance.
+        <code>openConsolePanel()</code> returns the panel. Call its <code>clear()</code> method to
+        empty it (<code>console.clear()</code> clears only the browser console), and
+        <code>closeConsolePanel()</code> hides it again.
         <code>log.hide()</code> and <code>log.show()</code> hide it without losing messages, and
         <code>log.destroy()</code> removes it for good and gives the browser console back.
         Logging from <code>draw()</code> works, but throttle it (e.g., every 15 frames)
@@ -1522,7 +1556,7 @@ const vol = new AnalogSlider({
       <div class="example-row">
         <div class="live-editor">
           <div class="live-hint">editable — watch the running counter in the panel</div>
-          <textarea class="live-code" spellcheck="false">openConsolePanel();
+          <textarea class="live-code" spellcheck="false">const log = openConsolePanel();
 
 function draw() {
   if (frameCount % 20 === 0) {
@@ -1531,8 +1565,8 @@ function draw() {
       '  fps=' + Math.round(frameRate())
     );
   }
-  // Clear after 100 frames to keep it tidy
-  if (frameCount % 100 === 0) console.clear();
+  // Clear every 100 frames to keep it tidy
+  if (frameCount % 100 === 0) log.clear();
 }</textarea>
         </div>
         <iframe class="example-frame" src="example.html?c=consolePanel" width="360" height="200" scrolling="no" frameborder="0" loading="lazy" title="ConsolePanel clear"></iframe>
@@ -1600,8 +1634,8 @@ function draw() {
       </div>
       <p class="step-body">
         Set <code>min</code> and <code>max</code> to fix the vertical range (instead of
-        auto-scaling). The <code>gridLines</code> option draws horizontal reference lines,
-        and <code>label</code> adds a title to the panel.
+        auto-scaling). The grid lines are on by default (<code>grid: false</code> hides them),
+        <code>lineWidth</code> sets the thickness of the line, and <code>label</code> sets the title.
       </p>
       <div class="example-row">
         <div class="live-editor">
@@ -1708,9 +1742,9 @@ function draw() {
         <iframe class="example-frame" src="example.html?c=timeGraphPanel_slider" width="320" height="240" scrolling="no" frameborder="0" loading="lazy" title="TimeGraphPanel with control"></iframe>
       </div>
       <div class="tip">
-        <strong>Tip:</strong> Call <code>graph.clear()</code> to reset all series, or
-        set <code>graph.history</code> (number of data points to keep) to control how far
-        back the graph scrolls.
+        <strong>Tip:</strong> Call <code>graph.clear()</code> to reset all series. Pass
+        <code>maxSamples</code> (200 by default) when you create the graph to control how many
+        data points it keeps, and so how far back it scrolls.
       </div>
     </div>
 
