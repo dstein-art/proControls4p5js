@@ -132,6 +132,7 @@ const SIZES = {
   piano_basic:     [300, 140],
   piano_chord:     [300, 140],
   adsr:            [260, 160],
+  adsr_edit:       [260, 160],
   tagSelector:     [260, 160],
   sliderSelector:  [260, 160],
   rangeslider:     [110, 265],
@@ -189,14 +190,23 @@ function runCode(code) {
 }
 
 // Legacy: the snippet is the contents of setup(). Original preview behavior.
-// A draw() declared in the snippet is local to it, so it is returned and run here.
+// If the snippet also declares function draw(), that draw is local to the
+// Function body and we run it each frame. Snippets without their own draw must
+// NOT pick up window.draw — that is this wrapper, and calling it would recurse
+// forever (Maximum call stack size exceeded) and stall every example iframe.
 function _runSetupOnly(code) {
   let userDraw = null;
+  const hasDraw = /\bfunction\s+draw\s*\(/.test(code);
   window.setup = function () {
     createCanvas(W, H);
     ProControls.style = STYLE;
-    try { userDraw = (new Function(code + '\n;return typeof draw === "function" ? draw : null;'))(); }
-    catch (e) { console.warn('[example]', e.message); }
+    try {
+      if (hasDraw) {
+        userDraw = (new Function(code + '\n;return draw;'))();
+      } else {
+        (new Function(code))();
+      }
+    } catch (e) { console.warn('[example]', e.message); }
   };
 
   window.draw = function () {
@@ -685,6 +695,17 @@ const env = new ADSRDisplay({
   attack: 0.1, decay: 0.2,
   sustain: 0.7, release: 0.4,
   label: ${label || "'ENV'"},
+});`,
+
+  adsr_edit: `\
+const env = new ADSRDisplay({
+  x: 20, y: 22,
+  width: 220, height: 120,
+  attack: 0.1, decay: 0.2,
+  sustain: 0.7, release: 0.4,
+  editable: true,
+  label: ${label || "'ENV'"},
+  onChange: (v) => console.log(v),
 });`,
 
   rangeslider: `\

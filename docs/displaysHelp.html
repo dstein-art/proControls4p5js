@@ -865,7 +865,7 @@
         <tr><td><code>.destroy()</code></td><td>Removes the control for good. <code>remove()</code> with no argument still works as an alias.</td></tr>
       </tbody>
     </table>
-    <div class="note"><strong>Displays and panel.values:</strong> display-only controls (LEDMeter, ADSRDisplay, StatusPanel, ConsolePanel, TimeGraphPanel) have no events. Meters, Markup and the data views are left out of <code>panel.values</code>, even when they are in a panel.</div>
+    <div class="note"><strong>Displays and panel.values:</strong> most display controls (LEDMeter, StatusPanel, ConsolePanel, TimeGraphPanel) have no events. ADSRDisplay stays out of <code>panel.values</code>, but with <code>editable: true</code> it fires <code>change</code> / <code>release</code> when you drag its knobs. Meters, Markup and the data views are left out of <code>panel.values</code>, even when they are in a panel.</div>
 
     <h2 id="vumeter">VUMeter <span class="tag ext">Display</span></h2>
     <p class="desc">Extends <strong>AnalogSlider</strong>. Overlays a segmented LED column (green → yellow → red) with peak hold on top of the fader track. Drive it each frame by assigning <code>.value</code> from audio analysis.</p>
@@ -1015,7 +1015,7 @@
     <hr>
 
     <h2 id="adsr">ADSRDisplay <span class="tag ext">Display</span></h2>
-    <p class="desc">A display-only ADSR envelope graph inside a beveled panel. The envelope shape updates live whenever any property changes — pair it with dials or sliders to visualise synth parameters in real time.</p>
+    <p class="desc">An ADSR envelope graph inside a beveled panel. The shape updates live whenever any property changes — pair it with dials or sliders, or set <code>editable: true</code> and double-click to drag the envelope points yourself.</p>
 
     <div class="sig">new ADSRDisplay(opts)</div>
 
@@ -1030,19 +1030,20 @@
         <tr><td>decay</td><td>number</td><td>0.2</td><td>Decay time.</td></tr>
         <tr><td>sustain</td><td>number</td><td>0.7</td><td>Sustain amplitude level, 0–1.</td></tr>
         <tr><td>release</td><td>number</td><td>0.3</td><td>Release time.</td></tr>
+        <tr><td>editable</td><td>boolean</td><td>false</td><td>When <code>true</code>, double-click the panel to show drag knobs on the envelope points. Double-click again to hide them.</td></tr>
         <tr><td>envelopeColor</td><td>string</td><td>null</td><td>Line and fill tint. <code>null</code> uses <code>theme.capIndicator</code>.</td></tr>
         <tr><td>label</td><td>string</td><td>''</td><td>Label drawn below the panel.</td></tr>
         <tr><td>visible</td><td>boolean</td><td>true</td><td><code>false</code> starts the display hidden. Use <code>show()</code> / <code>hide()</code> later.</td></tr>
-        <tr><td>disabled</td><td>boolean</td><td>false</td><td><code>true</code> draws the display dimmed.</td></tr>
+        <tr><td>disabled</td><td>boolean</td><td>false</td><td><code>true</code> draws the display dimmed and ignores the mouse.</td></tr>
         <tr><td>theme</td><td>object</td><td>{}</td><td>Partial theme override. See <a href="#themes">Themes</a>.</td></tr>
       </tbody>
     </table>
 
     <h3>Events</h3>
-    <p class="desc">None. ADSRDisplay only displays, and it is left out of <code>panel.values</code>. Change <code>attack</code>, <code>decay</code>, <code>sustain</code> or <code>release</code> at any time to redraw it.</p>
+    <p class="desc">When <code>editable</code> is on and you drag a knob: <code>change</code> while moving, <code>release</code> when you let go. The value is <code>{ attack, decay, sustain, release }</code>. ADSRDisplay is still left out of <code>panel.values</code> — read the four properties (or <code>.value</code>) yourself. You can also set <code>attack</code>, <code>decay</code>, <code>sustain</code> or <code>release</code> at any time to redraw it.</p>
 
     <h3>Visual layout</h3>
-    <p class="desc">Attack, Decay, and Release are displayed proportionally across 70% of the plot width. The sustain hold occupies the remaining 30% as a fixed visual segment. <strong>A</strong>, <strong>D</strong>, <strong>S</strong>, <strong>R</strong> labels appear below each segment; dashed dividers mark the phase boundaries.</p>
+    <p class="desc">Attack, Decay, and Release share most of the plot width in proportion to each other. The sustain hold takes the remaining band (about 30% by default; stretchable in edit mode). <strong>A</strong>, <strong>D</strong>, <strong>S</strong>, <strong>R</strong> labels appear below each segment; dashed dividers mark the phase boundaries. In edit mode, knobs sit on the attack peak, the decay/sustain corner, and the release start.</p>
 
     <h3>Example</h3>
     <div class="example-row">
@@ -1057,6 +1058,23 @@
 });</textarea>
       </div>
       <iframe class="example-frame" src="example.html?c=adsr" width="260" height="160" scrolling="no" frameborder="0" loading="lazy" title="ADSRDisplay live example"></iframe>
+    </div>
+
+    <h3>Editable example</h3>
+    <div class="example-row">
+      <div class="live-editor">
+        <div class="live-hint">double-click the envelope, then drag the knobs</div>
+        <textarea class="live-code" spellcheck="false">const env = new ADSRDisplay({
+  x: 20, y: 22,
+  width: 220, height: 120,
+  attack: 0.1, decay: 0.2,
+  sustain: 0.7, release: 0.4,
+  editable: true,
+  label: 'ENV',
+  onChange: (v) => console.log(v),
+});</textarea>
+      </div>
+      <iframe class="example-frame" src="example.html?c=adsr_edit" width="260" height="160" scrolling="no" frameborder="0" loading="lazy" title="ADSRDisplay editable example"></iframe>
     </div>
   </section>
 

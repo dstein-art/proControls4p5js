@@ -3541,19 +3541,26 @@ class LEDMeter extends ProControl {
 }
 
 // ─── ADSRDisplay ─────────────────────────────────────────────────────────────
-// Display-only ADSR envelope graph drawn inside a beveled panel.
+// ADSR envelope graph drawn inside a beveled panel.
 // Attack / Decay / Release are relative time values; Sustain is amplitude 0–1.
 // Set any property at any time; the graph redraws each frame automatically.
+//
+// With editable: true, double-click the panel to show drag knobs on the
+// envelope points (attack peak, decay/sustain corner, release start).
+// Double-click again to hide them. Dragging a knob updates attack / decay /
+// sustain / release and fires change / release like other controls.
 
 class ADSRDisplay extends ProControl {
-  static inValues = false;   // a display: not part of panel.values
-  static events = {};
+  static inValues = false;   // left out of panel.values (read .attack etc. instead)
+  static events = _PC_EV_MOVING;
   static properties = {
     ...ProControl.properties,
     attack:        { kind: 'number', label: 'Attack (s)',  def: 0.1 },
     decay:         { kind: 'number', label: 'Decay (s)',   def: 0.2 },
     sustain:       { kind: 'number', label: 'Sustain',     def: 0.7 },
     release:       { kind: 'number', label: 'Release (s)', def: 0.3 },
+    editable:      { kind: 'bool',   label: 'Editable',    def: false,
+      help: 'When true, double-click the display to show knobs you can drag.' },
     ..._PC_P_SIZE(220, 120),
     envelopeColor: { kind: 'color',  label: 'Envelope color', def: null },
   };
@@ -3567,6 +3574,29 @@ class ADSRDisplay extends ProControl {
     this.width         = opts.width         ?? 220;
     this.height        = opts.height        ?? 120;
     this.envelopeColor = opts.envelopeColor ?? null;  // null → theme.capIndicator
+    this.editable      = opts.editable      ?? false;
+    this._editing      = false;   // knobs visible after a double-click
+    this._dragKnob     = null;    // 'attack' | 'decay' | 'release' while dragging
+    this._hoverKnob    = null;
+    this._holdFrac     = 0.30;    // visual sustain-hold share of the plot width
+    this._knobR        = 6;
+  }
+
+  // { attack, decay, sustain, release } — used by change / release events
+  get value() {
+    return {
+      attack:  this.attack,
+      decay:   this.decay,
+      sustain: this.sustain,
+      release: this.release,
+    };
+  }
+  set value(v) {
+    if (!v || typeof v !== 'object') return;
+    if (v.attack  != null) this.attack  = v.attack;
+    if (v.decay   != null) this.decay   = v.decay;
+    if (v.sustain != null) this.sustain = v.sustain;
+    if (v.release != null) this.release = v.release;
   }
 
   _cloneOpts() {
@@ -3576,27 +3606,23 @@ class ADSRDisplay extends ProControl {
       decay:         this.decay,
       sustain:       this.sustain,
       release:       this.release,
+      editable:      this.editable,
       width:         this.width,
       height:        this.height,
       envelopeColor: this.envelopeColor,
     };
   }
 
-  draw() {
-    this._markDrawn();
-    const { x, y } = this;
-    const pw = this.width;
-    const ph = this.height;
-    this._drawPanel(x, y, pw, ph);
-
+  // Geometry for the envelope plot and its corner points. Knobs sit on
+  // pts[1] (attack peak), pts[2] (decay / sustain), pts[3] (release start).
+  _layout() {
     const pad    = 8;
     const labelH = this.label ? 14 : 0;
-    const tickH  = 14;                           // row for A D S R labels
-    const plotW  = pw - pad * 2;
-    const plotH  = ph - pad * 2 - tickH - labelH;
-    const px     = x + pad;
-    const py     = y + pad;
-    const lineC  = this.envelopeColor ?? this.theme.capIndicator;
+    const tickH  = 14;
+    const plotW  = this.width  - pad * 2;
+    const plotH  = this.height - pad * 2 - tickH - labelH;
+    const px     = this.x + pad;
+    const py     = this.y + pad;
 
     const A = Math.max(0.001, this.attack);
     const D = Math.max(0.001, this.decay);
@@ -3604,8 +3630,8 @@ class ADSRDisplay extends ProControl {
     const R = Math.max(0.001, this.release);
     const totalADR = A + D + R;
 
-    // 70% of width shared proportionally by A+D+R; 30% = fixed sustain hold
-    const aDRW   = plotW * 0.70;
+    const holdFrac = constrain(this._holdFrac, 0.12, 0.55);
+    const aDRW   = plotW * (1 - holdFrac);
     const sHoldW = plotW - aDRW;
     const ax = (A / totalADR) * aDRW;
     const dx = (D / totalADR) * aDRW;
@@ -3622,6 +3648,82 @@ class ADSRDisplay extends ProControl {
       [px + ax + dx + sHoldW,      susY],
       [px + ax + dx + sHoldW + rx, bot],
     ];
+
+    return { pad, labelH, tickH, plotW, plotH, px, py, A, D, S, R, totalADR,
+             holdFrac, aDRW, sHoldW, ax, dx, rx, bot, top, susY, pts };
+  }
+
+  _knobs(L = this._layout()) {
+    return [
+      { id: 'attack',  x: L.pts[1][0], y: L.pts[1][1] },
+      { id: 'decay',   x: L.pts[2][0], y: L.pts[2][1] },
+      { id: 'release', x: L.pts[3][0], y: L.pts[3][1] },
+    ];
+  }
+
+  _hitKnob(mx, my, L = this._layout()) {
+    const hitR = this._knobR + 4;
+    let best = null, bestD = hitR * hitR;
+    for (const k of this._knobs(L)) {
+      const d = (mx - k.x) ** 2 + (my - k.y) ** 2;
+      if (d <= bestD) { bestD = d; best = k.id; }
+    }
+    return best;
+  }
+
+  _containsPoint(mx, my) {
+    return mx >= this.x && mx <= this.x + this.width &&
+           my >= this.y && my <= this.y + this.height;
+  }
+
+  // Pull A/D/R from the two ADR-region boundaries (u1, u2 in 0..1 of aDRW),
+  // keeping the overall A+D+R sum so the shape stays the same size.
+  _setADRFromBounds(u1, u2, totalADR) {
+    const minU = 0.04;
+    u1 = constrain(u1, minU, 1 - 2 * minU);
+    u2 = constrain(u2, u1 + minU, 1 - minU);
+    this.attack  = Math.max(0.001, u1 * totalADR);
+    this.decay   = Math.max(0.001, (u2 - u1) * totalADR);
+    this.release = Math.max(0.001, (1 - u2) * totalADR);
+  }
+
+  _dragTo(mx, my) {
+    const L = this._layout();
+    const totalADR = L.totalADR;
+    const u1 = L.ax / L.aDRW;
+    const u2 = (L.ax + L.dx) / L.aDRW;
+
+    if (this._dragKnob === 'attack') {
+      // Move the attack peak; keep the decay/release split of what remains.
+      const rest = Math.max(0.001, 1 - u1);
+      const dShare = (u2 - u1) / rest;
+      const newU1 = (mx - L.px) / L.aDRW;
+      const newU2 = newU1 + Math.max(0.04, (1 - newU1) * dShare);
+      this._setADRFromBounds(newU1, newU2, totalADR);
+    } else if (this._dragKnob === 'decay') {
+      const newU2 = (mx - L.px) / L.aDRW;
+      this._setADRFromBounds(u1, newU2, totalADR);
+      this.sustain = constrain(1 - (my - L.py) / L.plotH, 0, 1);
+    } else if (this._dragKnob === 'release') {
+      // Horizontal: stretch the sustain-hold band (visual only).
+      // Vertical: sustain level. A / D / R times stay as they are.
+      const decayEndX = L.px + L.ax + L.dx;
+      this._holdFrac = constrain((mx - decayEndX) / L.plotW, 0.12, 0.55);
+      this.sustain = constrain(1 - (my - L.py) / L.plotH, 0, 1);
+    }
+    this._fireChange();
+  }
+
+  draw() {
+    this._markDrawn();
+    const { x, y } = this;
+    const pw = this.width;
+    const ph = this.height;
+    this._drawPanel(x, y, pw, ph);
+
+    const L = this._layout();
+    const { px, py, plotH, ax, dx, rx, sHoldW, top, bot, pts, tickH } = L;
+    const lineC = this.envelopeColor ?? this.theme.capIndicator;
 
     const gc  = drawingContext;
     const col = color(lineC);
@@ -3674,8 +3776,80 @@ class ADSRDisplay extends ProControl {
     text('R', px + ax + dx + sHoldW + rx / 2, tickY);
     pop();
 
-    if (this.label) this._drawLabel(x + pw / 2, y + ph - labelH + 1);
+    // Edit knobs on the envelope corners
+    if (this.editable && this._editing && !this._isDisabled()) {
+      for (const k of this._knobs(L)) {
+        const hot = k.id === this._dragKnob || k.id === this._hoverKnob;
+        const r   = hot ? this._knobR + 2 : this._knobR;
+        push();
+        noStroke();
+        fill(lineC);
+        ellipse(k.x, k.y, r * 2, r * 2);
+        fill(this.theme.panel);
+        ellipse(k.x, k.y, r * 0.7, r * 0.7);
+        if (hot) {
+          noFill();
+          stroke(lineC);
+          strokeWeight(1);
+          ellipse(k.x, k.y, r * 2 + 4, r * 2 + 4);
+        }
+        pop();
+      }
+      if (this._dragKnob) {
+        const v = this.value;
+        const tip = `A ${nf(v.attack, 1, 2)}  D ${nf(v.decay, 1, 2)}  S ${nf(v.sustain, 1, 2)}  R ${nf(v.release, 1, 2)}`;
+        this._drawTooltip(x + pw / 2, y + 4, tip);
+      }
+    }
+
+    if (this.label) this._drawLabel(x + pw / 2, y + ph - L.labelH + 1);
     if (this._isDisabled()) this._drawDisabled(x, y, pw, ph);
+  }
+
+  mousePressed() {
+    if (!this.editable || this._isDisabled()) return;
+    if (!this._containsPoint(this._mx(), this._my())) return;
+
+    if (this._isDoubleClick()) {
+      this._editing  = !this._editing;
+      this._dragKnob = null;
+      this._active   = false;
+      return;
+    }
+
+    if (!this._editing) return;
+
+    const hit = this._hitKnob(this._mx(), this._my());
+    if (!hit) return;
+    this._dragKnob = hit;
+    this._active   = true;
+    this._firePress();
+    this._dragTo(this._mx(), this._my());
+  }
+
+  mouseReleased() {
+    if (this._active || this._dragKnob) {
+      this._active   = false;
+      this._dragKnob = null;
+      this._fireRelease();
+    }
+  }
+
+  mouseMoved() {
+    if (!this.editable || this._isDisabled()) {
+      this._hovered = false;
+      this._hoverKnob = null;
+      return;
+    }
+    const mx = this._mx(), my = this._my();
+    this._hovered = this._containsPoint(mx, my);
+
+    if (this._dragKnob) {
+      this._dragTo(mx, my);
+      this._hoverKnob = this._dragKnob;
+      return;
+    }
+    this._hoverKnob = this._editing ? this._hitKnob(mx, my) : null;
   }
 }
 

@@ -1142,8 +1142,8 @@ function draw() {
     <p class="ctrl-desc">
       An <strong>ADSRDisplay</strong> draws an Attack–Decay–Sustain–Release envelope shape —
       the classic four-parameter curve used in synthesizers to shape how a sound evolves over
-      time. It is a read-only visual; pair it with four dials or sliders to let the user edit
-      the envelope values.
+      time. Pair it with four dials or sliders, or set <code>editable: true</code> and
+      double-click the display to drag the envelope points yourself.
     </p>
 
     <!-- Step 1 -->
@@ -1271,6 +1271,34 @@ function draw() {
 }</textarea>
         </div>
         <iframe class="example-frame" src="example.html?c=adsr" width="260" height="160" scrolling="no" frameborder="0" loading="lazy" title="ADSRDisplay animated"></iframe>
+      </div>
+    </div>
+
+    <!-- Step 5 -->
+    <div class="step">
+      <div class="step-header">
+        <span class="step-badge">Step 5</span>
+        <span class="step-title">Editing on the display</span>
+      </div>
+      <p class="step-body">
+        Set <code>editable: true</code>, then <strong>double-click</strong> the panel. Knobs
+        appear on the attack peak, the decay/sustain corner, and the release start — drag them
+        to stretch the envelope. Double-click again to hide the knobs.
+        <code>onChange</code> receives <code>{ attack, decay, sustain, release }</code>.
+      </p>
+      <div class="example-row">
+        <div class="live-editor">
+          <div class="live-hint">double-click the envelope, then drag the knobs</div>
+          <textarea class="live-code" spellcheck="false">const env = new ADSRDisplay({
+  x: 10, y: 20,
+  width: 240, height: 120,
+  label: 'ENV',
+  editable: true,
+  attack: 0.1, decay: 0.2, sustain: 0.7, release: 0.4,
+  onChange: (v) => console.log(v),
+});</textarea>
+        </div>
+        <iframe class="example-frame" src="example.html?c=adsr_edit" width="260" height="160" scrolling="no" frameborder="0" loading="lazy" title="ADSRDisplay editable"></iframe>
       </div>
     </div>
   </div>
