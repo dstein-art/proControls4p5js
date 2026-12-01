@@ -12,6 +12,6 @@ async function test(t) {
   t.eq(ProControls.style, 'blue', 'unknown style ignored');
   t.ok(t.warned(/no style 'nope'/), 'unknown style warns');
   t.ok(ProControls.themes === ProControlThemes, 'themes exposed');
-  t.eq(ProControls.version, '0.9.1', 'version');
+  t.eq(ProControls.version, '0.9.2', 'version');
   ProControls.style = 'black';
 }
