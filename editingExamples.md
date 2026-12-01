@@ -121,7 +121,7 @@ function draw() {
 
 ---
 
-## Writing example code for 0.9.0
+## Writing example code for 0.9.1
 
 - Callbacks get `(value, control)`: `onChange: (value, dial) => …`.
 - Add handlers with `ctrl.on('change', fn)`. Don't write `ctrl.onChange = fn`; it is retired and warns.

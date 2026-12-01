@@ -1,6 +1,6 @@
 // ProControls.js — GUI controls for p5.js (1.x and 2.x)
 // Copyright © David Stein 2026
-// Version 0.9.0 — last updated: 2026-11-29
+// Version 0.9.1 — last updated: 2026-12-01
 //
 // Quick reference
 //   ProControls.style = 'black';           // look (ControlStyle still works)
@@ -12392,7 +12392,7 @@ function loadPanel(data) {
 // proControlBackground, proControlReset) keep working as aliases.
 
 const ProControls = {
-  version: '0.9.0',
+  version: '0.9.1',
   get style() { return ControlStyle; },
   set style(v) {
     if (!(v in ProControlThemes)) {
