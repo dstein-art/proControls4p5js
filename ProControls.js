@@ -1,6 +1,6 @@
 // ProControls.js — GUI controls for p5.js (1.x and 2.x)
 // Copyright © David Stein 2026
-// Version 0.9.2 — last updated: 2026-12-01
+// Version 0.10.0 — last updated: 2026-12-06
 //
 // Quick reference
 //   ProControls.style = 'black';           // look (ControlStyle still works)
@@ -657,15 +657,21 @@ const _PC_P_READOUT = {
   showReadout: { kind: 'bool',   label: 'Show readout', def: true },
 };
 const _PC_P_SIZE = (w, h) => ({
-  width:  { kind: 'number', label: 'Width',  def: w },
-  height: { kind: 'number', label: 'Height', def: h },
+  width:  { kind: 'number', label: 'Width',  def: w, min: 0, max: 4000, step: 1, help: 'Width in pixels.' },
+  height: { kind: 'number', label: 'Height', def: h, min: 0, max: 4000, step: 1, help: 'Height in pixels.' },
 });
 const _PC_P_WINDOW = {
-  movable:     { kind: 'bool', label: 'Movable',     def: true },
-  resizable:   { kind: 'bool', label: 'Resizable',   def: false },
-  minimizable: { kind: 'bool', label: 'Minimizable', def: true },
-  minimized:   { kind: 'bool', label: 'Minimized',   def: false },
+  movable:     { kind: 'bool', label: 'Movable',     def: true, help: 'The title bar drags the panel.' },
+  resizable:   { kind: 'bool', label: 'Resizable',   def: false, help: 'A grip in the corner changes the size.' },
+  minimizable: { kind: 'bool', label: 'Minimizable', def: true, help: 'The title bar can collapse the panel.' },
+  minimized:   { kind: 'bool', label: 'Minimized',   def: false, help: 'Start collapsed.' },
 };
+
+// Palette card for power5.cc. The value is plain data (power5 copies it
+// with structuredClone). extra may set tags (search words) and place: false.
+function _pcAbout(label, icon, category, help, docs, size, extra) {
+  return Object.assign({ label, icon, category, help, docs, size }, extra || {});
+}
 
 // ─── Base ────────────────────────────────────────────────────────────────────
 
@@ -1396,6 +1402,10 @@ function _pcHasValue(c) {
 // ─── Slider ──────────────────────────────────────────────────────────────────
 
 class AnalogSlider extends ProControl {
+  static about = _pcAbout('Fader', '▮', 'Sliders & Dials',
+    'A vertical fader. Drag the cap, or scroll the wheel, to change one number.',
+    'https://procontrols.org/docs/slidersHelp.html#slider',
+    { width: 56, height: 180 }, { tags: ['slider', 'fader', 'volume'] });
   static events = _PC_EV_MOVING;
   static properties = {
     ...ProControl.properties,
@@ -2131,6 +2141,10 @@ ProControl.prototype._wheelStep = function (prev, next, dir) {
 // ─── Dial ────────────────────────────────────────────────────────────────────
 
 class Dial extends ProControl {
+  static about = _pcAbout('Dial', '◉', 'Sliders & Dials',
+    'A knob. Drag up and down to turn it through its range.',
+    'https://procontrols.org/docs/slidersHelp.html#dial',
+    { width: 70, height: 96 }, { tags: ['knob', 'dial'] });
   static events = _PC_EV_MOVING;
   static properties = {
     ...ProControl.properties,
@@ -2541,6 +2555,10 @@ class Dial extends ProControl {
 // (value, control) when the state moves, release on let go.
 
 class Switch extends ProControl {
+  static about = _pcAbout('Switch', '⏻', 'Selectors',
+    'A two-state rocker, or a column of states. Its value is the current label.',
+    'https://procontrols.org/docs/selectorsHelp.html#switch',
+    { width: 48, height: 70 }, { tags: ['toggle', 'on', 'off'] });
   static events = _PC_EV_BUTTON;
   static properties = {
     ...ProControl.properties,
@@ -2903,6 +2921,10 @@ function _dialogWrapText(str, maxW) {
 
 class VUMeter extends AnalogSlider {
   static inValues = false;   // a display: not part of panel.values
+  static about = _pcAbout('VU meter', '▌', 'Displays',
+    'A segmented level meter. Set its value from your own audio level; it does not read the microphone.',
+    'https://procontrols.org/docs/displaysHelp.html#vumeter',
+    { width: 40, height: 180 }, { tags: ['meter', 'level', 'vu'] });
   static properties = {
     ...AnalogSlider.properties,
     readout:    { ...AnalogSlider.properties.readout, def: 'db' },
@@ -2997,6 +3019,11 @@ class VUMeter extends AnalogSlider {
 // with { x, y }, plus changeX / changeY with the one axis that moved.
 
 class XYPad extends ProControl {
+  static about = _pcAbout('XY pad', '✛', 'Buttons & Pads',
+    'A square pad. Its value is { x, y }, each axis with its own range.',
+    'https://procontrols.org/docs/buttonsHelp.html#xypad',
+    { width: 160, height: 160 }, { tags: ['pad', 'joystick', 'xy'] });
+  static ports = { out: 'bundle' };
   static events = {
     ..._PC_EV_MOVING,
     changeX: { label: 'While X moves', args: _PC_VALUE_ARGS, help: 'Fires with the new x value when the x position changes.' },
@@ -3250,6 +3277,10 @@ class XYPad extends ProControl {
 
 class VUDial extends Dial {
   static inValues = false;   // a display: not part of panel.values
+  static about = _pcAbout('VU dial', '◔', 'Displays',
+    'A round level meter with colored segments. Drive it by setting its value.',
+    'https://procontrols.org/docs/displaysHelp.html#vudial',
+    { width: 70, height: 96 }, { tags: ['meter', 'dial', 'vu'] });
   static properties = {
     ...Dial.properties,
     readout:   { ...Dial.properties.readout, def: 'db' },
@@ -3368,6 +3399,10 @@ const _LED_SEGS = {
 
 class LEDMeter extends ProControl {
   static inValues = false;   // a display: not part of panel.values
+  static about = _pcAbout('LED meter', '8', 'Displays',
+    'A seven-segment number. It shows its value as digits, a percent, or decibels.',
+    'https://procontrols.org/docs/displaysHelp.html#ledmeter',
+    { width: 106, height: 46 }, { tags: ['led', 'digits', 'readout'] });
   static events = {};
   static properties = {
     ...ProControl.properties,
@@ -3552,6 +3587,11 @@ class LEDMeter extends ProControl {
 
 class ADSRDisplay extends ProControl {
   static inValues = false;   // left out of panel.values (read .attack etc. instead)
+  static about = _pcAbout('ADSR', '∿', 'Displays',
+    'An attack-decay-sustain-release envelope. Its value is { attack, decay, sustain, release }.',
+    'https://procontrols.org/docs/displaysHelp.html#adsr',
+    { width: 220, height: 120 }, { tags: ['envelope', 'adsr'] });
+  static ports = { out: 'bundle' };
   static events = _PC_EV_MOVING;
   static properties = {
     ...ProControl.properties,
@@ -3871,6 +3911,10 @@ class ADSRDisplay extends ProControl {
 //
 // waveform: 'sine' | 'triangle' | 'saw' | 'square'
 class LFO extends ProControl {
+  static about = _pcAbout('LFO', '~', 'Displays',
+    'A low-frequency oscillator. It draws its wave and outputs one number from −depth to +depth.',
+    'https://procontrols.org/docs/advancedHelp.html#lfo',
+    { width: 220, height: 120 }, { tags: ['lfo', 'oscillator', 'modulate'] });
   static events = {
     change: { label: 'Every frame', args: _PC_VALUE_ARGS, help: 'Fires every frame while running, with the output from -depth to +depth.' },
   };
@@ -4099,6 +4143,10 @@ class LFO extends ProControl {
 // its index. Events: change (value, control) while it moves, release on let go.
 
 class Selector extends ProControl {
+  static about = _pcAbout('Selector', '▸', 'Selectors',
+    'Steps through a list of options. Its value is the selected label.',
+    'https://procontrols.org/docs/selectorsHelp.html#selector',
+    { width: 140, height: 40 }, { tags: ['options', 'choice'] });
   static events = _PC_EV_MOVING;
   static properties = {
     ...ProControl.properties,
@@ -4670,6 +4718,11 @@ window.Selector       = Selector;
 //   onChange: (value, slider) => console.log(slider.name, value)  // 'kick' 0.9
 
 class MultiSlider extends ProControl {
+  static about = _pcAbout('Multi slider', '▥', 'Sliders & Dials',
+    'Several faders in a row. Its value is { name: number } for each slider.',
+    'https://procontrols.org/docs/slidersHelp.html#multislider',
+    { width: 176, height: 180 }, { tags: ['faders', 'bank'] });
+  static ports = { out: 'bundle' };
   static events = _PC_EV_MOVING;
   static properties = {
     ...ProControl.properties,
@@ -4908,6 +4961,11 @@ window.MultiSlider = MultiSlider;
 //   onChange: (value, dial) => console.log(dial.name, value)  // 'freq' 440
 
 class MultiDial extends ProControl {
+  static about = _pcAbout('Multi dial', '◎', 'Sliders & Dials',
+    'Several knobs in a row. Its value is { name: number } for each dial.',
+    'https://procontrols.org/docs/slidersHelp.html#multidial',
+    { width: 218, height: 96 }, { tags: ['knobs', 'bank'] });
+  static ports = { out: 'bundle' };
   static events = _PC_EV_MOVING;
   static properties = {
     ...ProControl.properties,
@@ -5148,6 +5206,11 @@ window.MultiDial = MultiDial;
 //   values change, release on let go. lastCell is { r, c, value, state }.
 
 class GridPad extends ProControl {
+  static about = _pcAbout('Grid pad', '▦', 'Buttons & Pads',
+    'A grid of cells: toggles, a step sequencer, or a color picker. Its value is the grid, row by row.',
+    'https://procontrols.org/docs/buttonsHelp.html#gridpad',
+    { width: 98, height: 102 }, { tags: ['grid', 'sequencer', 'pads'] });
+  static ports = { out: 'list' };
   static events = _PC_EV_BUTTON;
   static properties = {
     ...ProControl.properties,
@@ -5593,6 +5656,11 @@ window.GridPad = GridPad;
 // toggle; both are null on a label double-click reset.
 
 class TagSelector extends ProControl {
+  static about = _pcAbout('Tags', '#', 'Selectors',
+    'A wrap of words you can turn on and off. Its value is the list of selected words.',
+    'https://procontrols.org/docs/selectorsHelp.html#tagSelector',
+    { width: 200, height: 64 }, { tags: ['tags', 'pills', 'multi'] });
+  static ports = { out: 'list' };
   static events = _PC_EV_BUTTON;
   static properties = {
     ...ProControl.properties,
@@ -5908,6 +5976,10 @@ window.TagSelector = TagSelector;
 // state is its index. Events: change while it moves, release on let go.
 
 class SliderSelector extends ProControl {
+  static about = _pcAbout('Slider selector', '↕', 'Selectors',
+    'A fader that snaps to named options. Its value is the selected label.',
+    'https://procontrols.org/docs/selectorsHelp.html#sliderSelector',
+    { width: 80, height: 90 }, { tags: ['options', 'fader'] });
   static events = _PC_EV_MOVING;
   static properties = {
     ...ProControl.properties,
@@ -6162,6 +6234,11 @@ window.SliderSelector = SliderSelector;
 // moves, release on let go.
 
 class RangeSlider extends ProControl {
+  static about = _pcAbout('Range slider', '↔', 'Sliders & Dials',
+    'Two caps on one track. Its value is { low, high }.',
+    'https://procontrols.org/docs/slidersHelp.html#rangeslider',
+    { width: 50, height: 180 }, { tags: ['range', 'low', 'high'] });
+  static ports = { out: 'bundle' };
   static events = _PC_EV_MOVING;
   static properties = {
     ...ProControl.properties,
@@ -6615,6 +6692,11 @@ const _pcPanelTraps = {
 
 class Panel extends ProControl {
   static inValues = false;   // a nested panel's values stay in that panel
+  static about = _pcAbout('Panel', '▢', 'Panels',
+    'A window that holds other controls. Its value is { name: value } for each child.',
+    'https://procontrols.org/docs/panelsHelp.html#panel',
+    { width: 300, height: 200 }, { tags: ['window', 'group'] });
+  static ports = { out: 'bundle' };
   static events = {
     change:  { label: 'When a control moves', args: _PC_VALUE_ARGS, help: 'Fires when any control in the panel changes, with that control\'s value and the control.' },
     release: { label: 'When a control is let go', args: _PC_VALUE_ARGS, help: 'Fires when the person lets go of any control in the panel.' },
@@ -7225,6 +7307,10 @@ window.Panel = Panel;
 
 class Bevel extends ProControl {
   static inValues = false;
+  static about = _pcAbout('Bevel', '┄', 'Panels',
+    'A decorative line across a panel. Set x for a vertical line, y for a horizontal one, as pixels or a percent.',
+    'https://procontrols.org/docs/panelsHelp.html#bevel',
+    { width: 200, height: 120 }, { tags: ['line', 'divider', 'rule'] });
   static events = {};
   static properties = {
     label: ProControl.properties.label,
@@ -7382,6 +7468,10 @@ window.Bevel = Bevel;
 
 class MessageDialog extends ProControl {
   static inValues = false;
+  static about = _pcAbout('Message', '!', 'Panels',
+    'A small dialog with a message and buttons. Open it from code; it is not placed on an interface.',
+    'https://procontrols.org/docs/panelsHelp.html#messageDialog',
+    { width: 220, height: 100 }, { tags: ['dialog', 'alert'], place: false });
   static events = {
     button:  { label: 'When a button is clicked', args: ['index', 'label', 'control'], help: 'Fires with the button index (0 is the first), its label, and the dialog.' },
   };
@@ -7390,7 +7480,8 @@ class MessageDialog extends ProControl {
     message: { kind: 'text', label: 'Message', def: 'Message' },
     buttons: { kind: 'text', label: 'Buttons', def: ['OK'], list: true },
     movable: { kind: 'bool', label: 'Movable', def: true },
-    width:   { kind: 'number', label: 'Width', def: 220 },
+    width:   { kind: 'number', label: 'Width',  def: 220, min: 80, max: 2000, step: 1, help: 'Width in pixels. Grows to fit the buttons.' },
+    height:  { kind: 'number', label: 'Height', def: 100, min: 40, max: 2000, step: 1, help: 'Starting height. The dialog refits its text on the first draw.' },
   };
 
   constructor(opts = {}) {
@@ -7599,6 +7690,10 @@ window.MessageDialog = MessageDialog;
 
 class InputDialog extends ProControl {
   static inValues = false;
+  static about = _pcAbout('Input dialog', '?', 'Panels',
+    'A dialog with a text field. Its value is the text. Open it from code; it is not placed on an interface.',
+    'https://procontrols.org/docs/panelsHelp.html#inputDialog',
+    { width: 220, height: 100 }, { tags: ['dialog', 'prompt', 'text'], place: false });
   static events = {
     button:  MessageDialog.events.button,
     submit:  { label: 'When submitted', args: _PC_VALUE_ARGS, help: 'Fires with the text when the person presses Enter or clicks the last button.' },
@@ -7611,6 +7706,7 @@ class InputDialog extends ProControl {
     buttons:          { kind: 'text', label: 'Buttons',     def: ['OK', 'Cancel'], list: true },
     inputValue:       { kind: 'text', label: 'Text',        def: '' },
     inputPlaceholder: { kind: 'text', label: 'Placeholder', def: '' },
+    height:           { kind: 'number', label: 'Height', def: 100, min: 40, max: 2000, step: 1, help: 'Starting height. The dialog refits its text on the first draw.' },
   };
 
   constructor(opts = {}) {
@@ -7981,6 +8077,11 @@ window.InputDialog = InputDialog;
 // the new state), release on mouse up, click when let go over the button.
 
 class IconButton extends ProControl {
+  static about = _pcAbout('Icon button', '●', 'Buttons & Pads',
+    'A square button with a Material icon. A momentary button sends a press; turn on Toggle to keep an on/off value.',
+    'https://procontrols.org/docs/buttonsHelp.html#iconButton',
+    { width: 44, height: 44 }, { tags: ['button', 'icon'] });
+  static ports = { out: 'trigger' };
   static events = {
     press:   { label: 'When pressed', args: _PC_VALUE_ARGS, help: 'Fires when the person presses the button. A toggle has already flipped.' },
     change:  { label: 'When toggled', args: _PC_VALUE_ARGS, help: 'Toggle buttons only: fires with the new state (true or false) when pressed.' },
@@ -8169,6 +8270,11 @@ window.IconButton = IconButton;
 
 class Menu extends ProControl {
   static inValues = false;
+  static about = _pcAbout('Menu', '☰', 'Menus',
+    'A menu bar. Choosing an item sends { label, path }.',
+    'https://procontrols.org/docs/menusHelp.html#menu',
+    { width: 280, height: 28 }, { tags: ['menubar', 'menu'] });
+  static ports = { out: 'bundle' };
   static events = {
     press:   { label: 'When an item is pressed', args: _PC_VALUE_ARGS, help: 'Fires when the person picks an item, with { label, path }.' },
     change:  { label: 'When an item is chosen',  args: _PC_VALUE_ARGS, help: 'Fires with { label, path } for the chosen item.' },
@@ -8539,6 +8645,10 @@ window.Menu = Menu;
 // ─── PopupMenu ───────────────────────────────────────────────────────────────
 // Convenience wrapper: a Menu pre-configured with orientation:'popup'.
 class PopupMenu extends Menu {
+  static about = _pcAbout('Popup menu', '▾', 'Menus',
+    'A floating menu opened from code at a point. It is not placed on an interface.',
+    'https://procontrols.org/docs/menusHelp.html#popupMenu',
+    { width: 160, height: 96 }, { tags: ['context', 'menu'], place: false });
   constructor(opts = {}) {
     super(Object.assign({ orientation: 'popup' }, opts));
   }
@@ -8564,6 +8674,10 @@ window.PopupMenu = PopupMenu;
 
 class Markup extends ProControl {
   static inValues = false;
+  static about = _pcAbout('Markup', '¶', 'Displays',
+    'A scrolling panel of wiki-style text: headings, bold, lists, and links.',
+    'https://procontrols.org/docs/displaysHelp.html#markup',
+    { width: 280, height: 200 }, { tags: ['text', 'markdown', 'help'] });
   static events = {
     click: { label: 'When clicked', args: ['href', 'control'], help: 'Fires with a link\'s address when one is clicked (instead of opening it), or null for a click elsewhere.' },
   };
@@ -9118,6 +9232,10 @@ function _drawTitleLED(x, y, titleH, brightness) {
 
 class StatusPanel extends ProControl {
   static inValues = false;
+  static about = _pcAbout('Status bar', '▬', 'Displays',
+    'A thin bar of frame rate, frame time, and how many controls are on the canvas.',
+    'https://procontrols.org/docs/displaysHelp.html#statusPanel',
+    { width: 400, height: 24 }, { tags: ['fps', 'status', 'bar'] });
   static events = {};
   static properties = {
     ...ProControl.properties,
@@ -9316,6 +9434,11 @@ window.closeStatusPanel = function() {
 
 class ModalPanel extends ProControl {
   static inValues = false;
+  static about = _pcAbout('Modal', '▣', 'Panels',
+    'A dialog you fill with controls, then open from code. It is not placed on an interface.',
+    'https://procontrols.org/docs/panelsHelp.html#modalPanel',
+    { width: 380, height: 240 }, { tags: ['dialog', 'modal'], place: false });
+  static ports = { out: 'bundle' };
   static events = {
     button:  { label: 'When a button is clicked', args: ['index', 'label', 'control'], help: 'Fires with 0 for Save or 1 for Cancel, the button label, and the panel.' },
     submit:  { label: 'When saved', args: _PC_VALUE_ARGS, help: 'Fires when Save is clicked, with { name: value } for every control in the panel.' },
@@ -9599,6 +9722,10 @@ window.ModalPanel = ModalPanel;
 
 class ConsolePanel extends ProControl {
   static inValues = false;
+  static about = _pcAbout('Console', '>', 'Displays',
+    'A panel that copies console messages. It can also catch errors from the page.',
+    'https://procontrols.org/docs/displaysHelp.html#consolePanel',
+    { width: 400, height: 90 }, { tags: ['log', 'console', 'errors'] });
   static events = {};
   static properties = {
     ...ProControl.properties,
@@ -9607,8 +9734,10 @@ class ConsolePanel extends ProControl {
     height:      { kind: 'number', label: 'Height', def: 90 },
     ..._PC_P_WINDOW,
     resizable:   { ..._PC_P_WINDOW.resizable, def: true },
-    maxMessages: { kind: 'number', label: 'Max messages', def: 100 },
-    timestamps:  { kind: 'bool',   label: 'Timestamps',   def: true },
+    maxMessages: { kind: 'number', label: 'Max messages', def: 100, min: 1, max: 5000, step: 1, help: 'Older lines are dropped after this many.' },
+    timestamps:  { kind: 'bool',   label: 'Timestamps',   def: true, help: 'Show the time on each line.' },
+    intercept:   { kind: 'text',   label: 'Console methods', def: ['log', 'warn', 'error', 'info'], list: true,
+      help: 'Which console methods to copy into the panel.' },
   };
 
   constructor(opts = {}) {
@@ -10207,6 +10336,10 @@ function _fmtTime(s) {
 
 class TimeGraphPanel extends ProControl {
   static inValues = false;
+  static about = _pcAbout('Time graph', '↗', 'Displays',
+    'A scrolling chart. Push numbers, or { name: number }, and it draws one line per name.',
+    'https://procontrols.org/docs/displaysHelp.html#timeGraphPanel',
+    { width: 360, height: 200 }, { tags: ['graph', 'plot', 'chart'] });
   static events = {};
   static properties = {
     ...ProControl.properties,
@@ -10837,6 +10970,11 @@ window.TimeGraphPanel = TimeGraphPanel;
 // ListView - scrollable list of strings with row selection
 class ListView extends ProControl {
   static inValues = false;
+  static about = _pcAbout('List', '☰', 'Displays',
+    'A scrolling list. Its value is { item, index } for the selected row.',
+    'https://procontrols.org/docs/displaysHelp.html#listView',
+    { width: 280, height: 200 }, { tags: ['list', 'rows'] });
+  static ports = { out: 'bundle' };
   static events = {
     press:   { label: 'When a row is pressed', args: _PC_VALUE_ARGS, help: 'Fires with { item, index } when the person presses a row.' },
     change:  { label: 'When the selection changes', args: _PC_VALUE_ARGS, help: 'Fires with { item, index } when a different row is selected.' },
@@ -11032,6 +11170,11 @@ class ListView extends ProControl {
 // GridView - scrollable table with static header and column auto-sizing
 class GridView extends ProControl {
   static inValues = false;
+  static about = _pcAbout('Table', '⊞', 'Displays',
+    'A table of objects. Its value is { item, index } for the selected row.',
+    'https://procontrols.org/docs/displaysHelp.html#gridView',
+    { width: 400, height: 220 }, { tags: ['table', 'grid', 'columns'] });
+  static ports = { out: 'bundle' };
   static events = ListView.events;
   static properties = {
     ...ProControl.properties,
@@ -11400,6 +11543,11 @@ class GridView extends ProControl {
 // HeatMapView - multidimensional heatmap with drill-down navigation
 class HeatMapView extends ProControl {
   static inValues = false;
+  static about = _pcAbout('Heat map', '▩', 'Displays',
+    'Blocks sized and colored from fields in your rows. Click a block to drill down. Its value is { path, value, items }.',
+    'https://procontrols.org/docs/displaysHelp.html#heatMapView',
+    { width: 400, height: 280 }, { tags: ['treemap', 'heatmap'] });
+  static ports = { out: 'bundle' };
   static events = {
     press:   { label: 'When a cell is pressed', args: _PC_VALUE_ARGS, help: 'Fires with { path, value, items } when the person presses a cell at the deepest level.' },
     change:  { label: 'When the selection changes', args: _PC_VALUE_ARGS, help: 'Fires with { path, value, items } when a different cell is selected.' },
@@ -11970,6 +12118,11 @@ const _WHITE_SEMITONES = new Set([0, 2, 4, 5, 7, 9, 11]);
 // Events: press and change ('on') on mouse down, change ('off') and release
 // on mouse up, hover ('highlight' / 'off') as the mouse moves over keys.
 class PianoPad extends ProControl {
+  static about = _pcAbout('Piano', '♪', 'Buttons & Pads',
+    'A piano keyboard. Its value is the last key: { note, midi, freq, octave, state }.',
+    'https://procontrols.org/docs/buttonsHelp.html#piano',
+    { width: 500, height: 120 }, { tags: ['keyboard', 'piano', 'midi'] });
+  static ports = { out: 'bundle' };
   static events = {
     press:   { label: 'When a key is pressed', args: _PC_VALUE_ARGS, help: 'Fires with { note, midi, freq, octave, state: \'on\' }.' },
     change:  { label: 'When a key goes down or up', args: _PC_VALUE_ARGS, help: 'Fires with state \'on\' when a key is pressed and \'off\' when it is let go.' },
@@ -12289,9 +12442,12 @@ for (const cls of [ProControl, ...Object.values(_PC_CLASSES)]) _pcGuard(cls);
 
 // ─── loadPanel ───────────────────────────────────────────────────────────────
 // loadPanel(data) builds a Panel from an interface description:
-//   { width, height, label?, x?, y?, elements: [{ type, name, x, y, width?,
-//     height?, ...options, disabled?, hidden?,
-//     events?: [{ on: 'change', call: 'fnName' }] }] }
+//   { libraries?: { procontrols: '0.10.0' }, width, height, label?, x?, y?,
+//     elements: [{ type, lib?, name, x, y, width?, height?, ...options,
+//     disabled?, hidden?, events?: [{ on: 'change', call: 'fnName' }] }] }
+// `libraries` is ignored. `lib` is not passed to the constructor. An element
+// whose type isn't a ProControls class, and which names a lib, warns that
+// the library isn't loaded. Files with no lib work as before.
 // loadPanel('name') reads ProControls.panels['name'] first (synchronously);
 // otherwise it fetches interfaces/name.interface.json and returns a promise,
 // so `await loadPanel('name')` works either way. Angles in files are degrees.
@@ -12328,6 +12484,8 @@ function _pcBuildPanel(data, where) {
     _pcWarn(`loadPanel() needs an interface object or a file name, such as loadPanel('mixer'). Got ${data === null ? 'null' : typeof data}.`, 'loadpanel-arg');
     return null;
   }
+  // data.libraries names versions of power5 libraries. This builder only
+  // makes ProControls elements; a missing library is reported per element.
   const panel = new Panel({
     x: data.x ?? 0, y: data.y ?? 0,
     width: data.width ?? 300, height: data.height ?? 200,
@@ -12338,12 +12496,17 @@ function _pcBuildPanel(data, where) {
     if (!el || typeof el !== 'object') continue;
     const cls = _PC_CLASSES[el.type];
     if (!cls) {
-      const near = _pcSuggest(String(el.type), Object.keys(_PC_CLASSES));
-      _pcWarn(`the interface ${where} has an element of type '${el.type}', which ProControls doesn't know, so it was skipped.${near ? ` Did you mean '${near}'?` : ' Use a ProControls class name, such as AnalogSlider.'}`,
-        `loadtype:${el.type}`);
+      if (el.lib) {
+        _pcWarn(`the interface ${where} has a ${el.type} from the library '${el.lib}', which isn't loaded, so it was skipped. Add its script tag to index.html.`,
+          `loadlib:${el.lib}:${el.type}`);
+      } else {
+        const near = _pcSuggest(String(el.type), Object.keys(_PC_CLASSES));
+        _pcWarn(`the interface ${where} has an element of type '${el.type}', which ProControls doesn't know, so it was skipped.${near ? ` Did you mean '${near}'?` : ' Use a ProControls class name, such as AnalogSlider.'}`,
+          `loadtype:${el.type}`);
+      }
       continue;
     }
-    const { type, events, hidden, ...opts } = el;
+    const { type, events, hidden, lib, ...opts } = el;
     for (const [k, p] of Object.entries(cls.properties ?? {})) {
       if (p.kind === 'angle' && typeof opts[k] === 'number') opts[k] = toMode(opts[k]);
     }
@@ -12392,7 +12555,7 @@ function loadPanel(data) {
 // proControlBackground, proControlReset) keep working as aliases.
 
 const ProControls = {
-  version: '0.9.2',
+  version: '0.10.0',
   get style() { return ControlStyle; },
   set style(v) {
     if (!(v in ProControlThemes)) {
@@ -12412,3 +12575,15 @@ const ProControls = {
 
 window.ProControls = ProControls;
 window.loadPanel = loadPanel;
+
+// power5.cc reads this to list controls in the Interface designer.
+// Push the live classes object, so a control added later
+// (ProControls.classes.Knob = Knob) shows up too. A sketch that never
+// loads power5 is unchanged: this only appends one plain record.
+(window.power5Libraries = window.power5Libraries || []).push({
+  id: 'procontrols',
+  name: 'ProControls',
+  version: ProControls.version,
+  docs: 'https://procontrols.org',
+  controls: ProControls.classes,
+});

@@ -4,7 +4,7 @@
 
 Faders. Knobs. XY pads. Step-sequencer grids. VU meters. LED displays. ADSR envelopes. Piano keyboard. Modal dialogs. No event handlers to wire. No layout math. No boilerplate. Controls register themselves, draw themselves, and fire callbacks automatically. Works with p5.js 1.x and 2.x.
 
-Current version: **0.9.2** (pre-release — the API may still change).
+Current version: **0.10.0** (pre-release — the API may still change).
 
 → **[Live Demo](https://procontrols.org/docs/demo.html)** · **[Documentation](https://procontrols.org/docs/gettingStarted.html)** · **[Interactive Examples](https://procontrols.org/docs/example.html)**
 

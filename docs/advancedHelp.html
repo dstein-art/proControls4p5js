@@ -603,6 +603,7 @@
       <a href="advancedHelp.html#themes">Themes &amp; Styles</a>
       <a href="advancedHelp.html#events">Events</a>
       <a href="advancedHelp.html#lfo">LFO</a>
+      <a href="advancedHelp.html#power5">power5</a>
       <a href="upgrading.html">Upgrading to 0.9</a>
     </div>
   </div>
@@ -669,9 +670,10 @@
     <a href="#visibility">Show, Disable, Destroy</a>
     <a href="#drawing">Drawing Order</a>
     <a href="#step-angles">Step &amp; Angles</a>
-    <a href="#properties">Interface Designers</a>
-    <a href="#load-panel">loadPanel</a>
-    <a href="#messages">Messages</a>
+      <a href="#properties">Interface Designers</a>
+      <a href="#load-panel">loadPanel</a>
+      <a href="#power5">Making controls for power5</a>
+      <a href="#messages">Messages</a>
     <a href="#lfo">LFO</a>
   </div>
 
@@ -692,7 +694,7 @@
         <tr><td>ProControls.reset()</td><td>Forgets every control and resets auto-placement. Call it before rebuilding all controls.</td></tr>
         <tr><td>ProControls.loadPanel(data)</td><td>Builds a Panel from an interface description. Same as the global <code>loadPanel()</code>. See <a href="#load-panel">loadPanel</a>.</td></tr>
         <tr><td>ProControls.panels</td><td>Interface files by name, as text or objects. <code>loadPanel('name')</code> looks here first.</td></tr>
-        <tr><td>ProControls.version</td><td>The library version, <code>'0.9.2'</code>.</td></tr>
+        <tr><td>ProControls.version</td><td>The library version, <code>'0.10.0'</code>.</td></tr>
         <tr><td>ProControls.themes</td><td>The built-in style colors, keyed by style name.</td></tr>
         <tr><td>ProControls.classes</td><td>Every control class, keyed by class name: <code>{ AnalogSlider, Dial, … }</code>.</td></tr>
       </tbody>
@@ -1291,7 +1293,59 @@ AnalogSlider.properties.scale
         <tr><td>angle</td><td>An angle: degrees in interface files, the sketch's <code>angleMode</code> in code.</td></tr>
       </tbody>
     </table>
-    <p class="desc" style="margin-top:14px">Each entry also has a <code>label</code> for display, a default <code>def</code>, and sometimes a <code>help</code> text.</p>
+    <p class="desc" style="margin-top:14px">Each entry also has a <code>label</code> for display, a default <code>def</code>, and sometimes a <code>help</code> text. Numbers may set <code>min</code>, <code>max</code> and <code>step</code>.</p>
+  </section>
+
+  <hr>
+
+  <section id="power5">
+    <h2>Making controls for power5</h2>
+    <p class="desc"><a href="https://power5.cc" target="_blank">power5.cc</a> lists a library's controls in the Interface designer when the library adds one record to <code>window.power5Libraries</code> as it loads. ProControls does this. A sketch that loads only p5 and ProControls is unchanged.</p>
+    <pre><code>(window.power5Libraries = window.power5Libraries || []).push({
+  id: <span class="str">'procontrols'</span>,          <span class="cmt">// written into project files; don't rename it</span>
+  name: <span class="str">'ProControls'</span>,
+  version: ProControls.version,
+  docs: <span class="str">'https://procontrols.org'</span>,
+  controls: ProControls.classes  <span class="cmt">// the live object, not a copy</span>
+});</code></pre>
+    <p class="desc">Groups are objects keyed by class name, so a minified build still shows the right names. Push the live <code>ProControls.classes</code> object. A control registered later, with <code>ProControls.classes.Knob = Knob</code>, then shows up too.</p>
+
+    <h3>What each class declares</h3>
+    <p class="desc">Four static fields, all plain data. power5 copies them out of a sandbox with <code>structuredClone</code>, so they cannot hold functions, class references, or DOM objects. A subclass inherits its parent's fields; its own entries win. A class with no <code>about</code> still shows, labeled with its class name.</p>
+    <table class="opts">
+      <thead><tr><th>Field</th><th>Holds</th></tr></thead>
+      <tbody>
+        <tr><td><code>static about</code></td><td><code>label</code>, <code>icon</code> (one symbol), <code>category</code>, <code>help</code> (one or two sentences), <code>docs</code> (a URL), <code>tags</code> (search words), <code>size</code> (<code>{ width, height }</code> when first placed), and <code>place: false</code> to hide it from the palette.</td></tr>
+        <tr><td><code>static properties</code></td><td>The options a person sets in the designer. See <a href="#properties">For Interface Designers</a>. Leave out callbacks and data sources.</td></tr>
+        <tr><td><code>static events</code></td><td><code>{ label, args, help }</code> per event. See <a href="#events">Events</a>.</td></tr>
+        <tr><td><code>static ports</code></td><td>Optional. <code>{ out: 'list' }</code>, <code>'bundle'</code> (named values, such as XYPad's <code>{ x, y }</code>), or <code>'trigger'</code> (a button with no lasting value). Leave it out when the value is one number.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>A separate library</h3>
+    <p class="desc">Give each class the same static fields, register it on your own object, and push your own record. Use an <code>id</code> that will not change; it is stored in project files.</p>
+    <pre><code><span class="kw">class</span> <span class="fn">BigKnob</span> <span class="kw">extends</span> <span class="fn">ProControl</span> {
+  <span class="kw">static</span> about = { label: <span class="str">'Big knob'</span>, icon: <span class="str">'◉'</span>, category: <span class="str">'Knobs'</span>,
+    help: <span class="str">'A large knob for a cutoff.'</span>, size: { width: <span class="num">80</span>, height: <span class="num">100</span> } };
+  <span class="kw">static</span> properties = { <span class="cmt">/* … */</span> };
+  <span class="kw">static</span> events = { <span class="cmt">/* … */</span> };
+}
+<span class="kw">const</span> SynthKnobs = { classes: { BigKnob } };
+
+(window.power5Libraries = window.power5Libraries || []).push({
+  id: <span class="str">'synthknobs'</span>,
+  name: <span class="str">'Synth Knobs'</span>,
+  version: <span class="str">'1.0.0'</span>,
+  docs: <span class="str">'https://example.com/synthknobs'</span>,
+  controls: SynthKnobs.classes
+});</code></pre>
+    <p class="desc">An interface file names the library on each element, and lists versions at the top. <code>loadPanel</code> still builds ProControls elements. It skips an element whose library isn't loaded, and the warning names that library. See <a href="#load-panel">loadPanel</a>.</p>
+    <pre><code>{
+  <span class="str">"libraries"</span>: { <span class="str">"procontrols"</span>: <span class="str">"0.10.0"</span>, <span class="str">"synthknobs"</span>: <span class="str">"1.0.0"</span> },
+  <span class="str">"elements"</span>: [
+    { <span class="str">"type"</span>: <span class="str">"BigKnob"</span>, <span class="str">"lib"</span>: <span class="str">"synthknobs"</span>, <span class="str">"name"</span>: <span class="str">"cutoff"</span>, <span class="str">"x"</span>: <span class="num">20</span>, <span class="str">"y"</span>: <span class="num">20</span> }
+  ]
+}</code></pre>
   </section>
 
   <hr>
@@ -1321,6 +1375,7 @@ AnalogSlider.properties.scale
 }</code></pre>
     <ul style="color: var(--muted); margin: 16px 0 0 20px; line-height: 1.8;">
       <li><code>type</code> is a class name from <code>ProControls.classes</code>. Unknown types warn and are skipped.</li>
+      <li><code>lib</code> names another library's control, such as <code>"synthknobs"</code>. ProControls does not pass <code>lib</code> to the constructor. If that type isn't loaded, the warning names the library. A file with no <code>lib</code> works as before. A top-level <code>libraries</code> object (library id to version) is ignored here.</li>
       <li>Any other keys are options for that control. <code>hidden: true</code> starts it hidden; <code>disabled: true</code> starts it disabled.</li>
       <li><code>events</code> wire an event to a sketch function by name. The function is looked up when the event fires, so it can be defined later. It gets the usual <code>(value, control)</code>.</li>
       <li>Angles are in degrees.</li>
